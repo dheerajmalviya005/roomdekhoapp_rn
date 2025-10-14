@@ -16,6 +16,7 @@ import { scale, verticalScale, moderateScale } from "react-native-size-matters";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useTheme } from "../../../Constant/theme";
 import ConfirmModal from '../ModelCoponent/DeleteModel'
+import BellBadge from '../../../AllMainScreenComponents/Notifications/BellBadge'
 
 const INR = (n) =>
     typeof n === "number"
@@ -45,6 +46,47 @@ const isAvailableNow = (iso) => {
 
 const toTitle = (s) => (s || "").replace(/_/g, " ").toLowerCase().replace(/(^|\s)\S/g, (t) => t.toUpperCase());
 
+const ONLINE_IMAGES_BY_TYPE = {
+    exterior: [
+        "https://picsum.photos/id/1003/800/480",
+        "https://picsum.photos/id/1016/800/480",
+        "https://picsum.photos/id/1020/800/480",
+    ],
+    "living room": [
+        "https://picsum.photos/id/1067/800/480",
+        "https://picsum.photos/id/1043/800/480",
+        "https://picsum.photos/id/1050/800/480",
+    ],
+    bedroom: [
+        "https://picsum.photos/id/1011/800/480",
+        "https://picsum.photos/id/1012/800/480",
+        "https://picsum.photos/id/1013/800/480",
+    ],
+    kitchen: [
+        "https://picsum.photos/id/292/800/480",
+        "https://picsum.photos/id/1080/800/480",
+        "https://picsum.photos/id/1084/800/480",
+    ],
+    bathroom: [
+        "https://picsum.photos/id/1025/800/480",
+        "https://picsum.photos/id/1027/800/480",
+        "https://picsum.photos/id/1028/800/480",
+    ],
+};
+
+const ROOM_TYPES = ["exterior", "living room", "bedroom", "kitchen", "bathroom"];
+
+
+const roomImages = (seed = "", _tags = []) => {
+    const n = Math.max(0, String(seed).length);
+    return ROOM_TYPES.map((t, i) => {
+        const pool = ONLINE_IMAGES_BY_TYPE[t];
+        const idx = (n + i) % pool.length;
+        return pool[idx];
+    });
+};
+
+
 const MOCK = [
     {
         title: "City View Residency",
@@ -58,7 +100,7 @@ const MOCK = [
         floor: 4,
         living_preference: "INDEPENDENT",
         tenant_preferences: ["FAMILY"],
-        images: [],
+        images: roomImages("city-view", ["apartment", "modern"]),
         amenities: ["Wi-Fi", "Laundry", "Gym", "CCTV"],
         rules: ["No smoking indoor"],
         location_address: "Near ABC University",
@@ -80,7 +122,7 @@ const MOCK = [
         floor: 2,
         living_preference: "INDEPENDENT",
         tenant_preferences: ["FAMILY"],
-        images: ["https://picsum.photos/400/260?1"],
+        images: roomImages("green-park", ["studio", "compact"]),
         amenities: ["Wi-Fi", "Study Room"],
         rules: [],
         location_address: "5 mins from campus",
@@ -102,7 +144,7 @@ const MOCK = [
         floor: 1,
         living_preference: "INDEPENDENT",
         tenant_preferences: ["FAMILY"],
-        images: ["https://picsum.photos/400/260?2"],
+        images: roomImages("riverside-pg", ["pg", "budget"]),
         amenities: ["CCTV"],
         rules: ["No pets"],
         location_address: "Riverside",
@@ -190,15 +232,7 @@ export default function RenterHome({ navigation }) {
     };
     const onCancelDelete = () => setConfirm({ open: false, id: null, title: "" });
 
-    // const renderKpi = (icon, label, value, tint) => (
-    //     <View style={[s.kpi, { backgroundColor: T.surface, borderColor: T.border }]}>
-    //         <View style={[s.kpiIconWrap, { backgroundColor: T.surface }]}>
-    //             <MaterialCommunityIcons name={icon} size={moderateScale(18)} color={tint} />
-    //         </View>
-    //         <Text style={[s.kpiValue, { color: T.onBackground }]}>{value}</Text>
-    //         <Text style={[s.kpiLabel, { color: T.muted }]}>{label}</Text>
-    //     </View>
-    // );
+
 
     const renderChip = (id, label) => {
         const active = chip === id;
@@ -266,13 +300,7 @@ export default function RenterHome({ navigation }) {
         return (
             <View style={[s.card, { backgroundColor: T.elevated, borderColor: T.border }]}>
                 <View style={s.thumbWrap}>
-                    {imgSrc ? (
-                        <Image source={imgSrc} style={s.thumb} resizeMode="cover" />
-                    ) : (
-                        <View style={[s.thumb, { backgroundColor: T.surface, alignItems: "center", justifyContent: "center" }]}>
-                            <MaterialCommunityIcons name="image-off-outline" size={moderateScale(22)} color={T.muted} />
-                        </View>
-                    )}
+                    <ImageCarousel images={item.images || []} T={T} />
 
                 </View>
 
@@ -360,53 +388,42 @@ export default function RenterHome({ navigation }) {
     };
 
     return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: T.background,  }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: T.background, }}>
             <StatusBar
                 barStyle={themeName === "dark" ? "light-content" : "dark-content"}
                 backgroundColor={T.background}
             />
-
-
-            {/* <View style={s.searchRow}>
-
-
-                <TouchableOpacity
-                    style={[s.sortBtn, { backgroundColor: T.surface }]}
-                    onPress={() =>
-                        setSortKey((p) =>
-                            p === "recent"
-                                ? "rentAsc"
-                                : p === "rentAsc"
-                                    ? "rentDesc"
-                                    : p === "rentDesc"
-                                        ? "areaAsc"
-                                        : p === "areaAsc"
-                                            ? "areaDesc"
-                                            : "recent"
-                        )
-                    }
-                >
-                    <MaterialCommunityIcons name="sort" size={moderateScale(18)} color={T.onBackground} />
-                    <Text style={[s.sortTxt, { color: T.onBackground }]}>
-                        {sortKey === "recent"
-                            ? "Recent"
-                            : sortKey === "rentAsc"
-                                ? "Rent ↑"
-                                : sortKey === "rentDesc"
-                                    ? "Rent ↓"
-                                    : sortKey === "areaAsc"
-                                        ? "Area A→Z"
-                                        : "Area Z→A"}
+            <View style={s.header}>
+                <View style={s.locationBar}>
+                    <MaterialCommunityIcons
+                        name="map-marker-outline"
+                        size={moderateScale(18)}
+                        color={T.primary}
+                    />
+                    <Text
+                        style={[s.locationTxt, { color: T.onBackground }]}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                    >
+                        Your city • Choose campus/location
                     </Text>
-                </TouchableOpacity>
-            </View> */}
+                </View>
 
-            {/* <View style={s.kpiRow}>
-                {renderKpi("home-analytics", "Total", kpi.total, T.link)}
-                {renderKpi("check-circle", "Active", kpi.active, T.success)}
-                {renderKpi("calendar-clock", "Upcoming", kpi.upcoming, T.info)}
-                {renderKpi("eye-off", "Unpublished", kpi.unpublished, T.error)}
-            </View> */}
+                <View style={s.headerIcons}>
+                    <BellBadge
+                        count={3}
+                        iconColor={T.onPrimary}
+                        badgeBg={T.primary}
+                        badgeTextColor={T.onPrimary}
+                        containerStyle={[s.hIcon, { backgroundColor: T.accent }]}
+                        onPress={() => navigation.navigate("NotificationScreen")}
+                        accessibilityLabel="Open notifications"
+                    />
+                    {/* <TouchableOpacity style={[s.hIcon, { backgroundColor: T.accent }]}>
+                        <MaterialCommunityIcons name="account-outline" size={moderateScale(17)} color={T.onPrimary} />
+                    </TouchableOpacity> */}
+                </View>
+            </View>
 
             <View style={{ paddingHorizontal: scale(16), marginTop: verticalScale(6) }}>
                 <ScrollView
@@ -459,15 +476,116 @@ function Tag({ color, textColor, label }) {
         </View>
     );
 }
+function ImageCarousel({ images = [], T }) {
+    const [idx, setIdx] = useState(0);
+    const [w, setW] = useState(0);
+    const scrollRef = useRef(null);
+
+    const hasImages = Array.isArray(images) && images.length > 0;
+
+    const onLayout = (e) => {
+        const width = e.nativeEvent.layout.width || 0;
+        if (width && width !== w) setW(width);
+    };
+
+    const onScroll = (e) => {
+        if (!w) return;
+        const x = e.nativeEvent.contentOffset.x || 0;
+        const next = Math.round(x / w);
+        if (next !== idx) setIdx(next);
+    };
+
+    if (!hasImages) {
+        return (
+            <View style={[s.thumbWrap, { backgroundColor: T.surface, alignItems: "center", justifyContent: "center" }]}>
+                <MaterialCommunityIcons name="image-off-outline" size={moderateScale(22)} color={T.muted} />
+            </View>
+        );
+    }
+
+    return (
+        <View style={s.thumbWrap} onLayout={onLayout}>
+            <ScrollView
+                ref={scrollRef}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                scrollEventThrottle={16}
+                onScroll={onScroll}
+            >
+                {images.map((uri, i) => (
+                    <Image
+                        key={i}
+                        source={{ uri }}
+                        style={[s.thumb, { width: w }]}
+                        resizeMode="cover"
+                    />
+                ))}
+            </ScrollView>
+
+            <View style={[dotStyles.wrap, { backgroundColor: T.dotBackdrop }]}>
+                {images.map((_, i) => (
+                    <View
+                        key={i}
+                        style={[
+                            dotStyles.dot,
+                            {
+                                backgroundColor: i === idx ? T.primary : T.chipBg,
+                                borderColor: i === idx ? T.primary : T.border,
+                            },
+                        ]}
+                    />
+                ))}
+            </View>
+        </View>
+    );
+}
 
 const s = StyleSheet.create({
+
     header: {
         paddingHorizontal: scale(16),
-        paddingVertical: verticalScale(10),
+        paddingTop: verticalScale(6),
+        paddingBottom: verticalScale(8),
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
+        marginTop: 30,
     },
+
+    locationBar: {
+        flex: 1,
+        minWidth: 0,
+        flexDirection: "row",
+        alignItems: "center",
+    },
+
+    locationTxt: {
+        flex: 1,
+        marginLeft: scale(6),
+        fontSize: moderateScale(12),
+        fontWeight: "600",
+    },
+
+    headerIcons: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginLeft: scale(10),
+    },
+
+    hIcon: {
+        width: scale(26),
+        height: scale(26),
+        borderRadius: scale(18),
+        alignItems: "center",
+        justifyContent: "center",
+        marginLeft: scale(8),
+    },
+
+
+
+
+
     iconBtn: {
         width: scale(36),
         height: scale(36),
@@ -656,6 +774,7 @@ const specStyles = StyleSheet.create({
         fontWeight: "700",
         maxWidth: scale(120),
     },
+
 });
 
 const tagStyles = StyleSheet.create({
@@ -665,4 +784,22 @@ const tagStyles = StyleSheet.create({
         borderRadius: scale(14),
     },
     txt: { fontSize: moderateScale(10), fontWeight: "800" },
+});
+const dotStyles = StyleSheet.create({
+    wrap: {
+        position: "absolute",
+        top: verticalScale(165),
+        alignSelf: "center",
+        paddingHorizontal: scale(8),
+        paddingVertical: verticalScale(4),
+        borderRadius: scale(20),
+        flexDirection: "row",
+        gap: scale(6),
+    },
+    dot: {
+        width: scale(18),
+        height: scale(8),
+        borderRadius: scale(8),
+        borderWidth: 1,
+    },
 });

@@ -11,13 +11,14 @@ import {
   TouchableOpacity,
   FlatList,
   StatusBar,
+  TextInput,
 } from "react-native";
 import { scale, verticalScale, moderateScale } from "react-native-size-matters";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useTheme } from "../../../Constant/theme";
 import Frame from "../../../Assets/Images/images.jpg";
 import Frame1 from "../../../Assets/Images/edcd54ac11b2e048896b26d337f752ac.jpg";
-
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 const { height: SCREEN_H, width: SCREEN_W } = Dimensions.get("window");
 
@@ -54,6 +55,23 @@ export default function PropertyDetailScreen({ navigation }) {
   const flatRef = useRef(null);
   const xAnim = useRef(new Animated.Value(0)).current;
 
+
+  const [visitOpen, setVisitOpen] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const onSubmitVisit = async (payload) => {
+    try {
+      setSubmitting(true);
+      // navigation.navigate("DetailChatScreen", {
+      //   listing: { id: "p1", title: "City View Residency", price: "₹11,500/mo" },
+      //   draft: `I'd like to visit on ${payload.date.toDateString()} at ${payload.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. My name is ${payload.fullName}, phone ${payload.phone}.`,
+      // });
+    } finally {
+      setSubmitting(false);
+      setVisitOpen(false);
+    }
+  };
+
   const IMG_AR = src ? src.width / src.height : 56 / 19;
   const headerH = scrollY.interpolate({
     inputRange: [0, HEADER_H],
@@ -73,7 +91,7 @@ export default function PropertyDetailScreen({ navigation }) {
   });
   const cardRadius = scrollY.interpolate({
     inputRange: [0, HEADER_H * 0.6, HEADER_H],
-    outputRange: [15, 8, 0],
+    outputRange: [35, 12, 0],
     extrapolate: "clamp",
   });
 
@@ -97,9 +115,9 @@ export default function PropertyDetailScreen({ navigation }) {
           offset: next * PAGE_W,
           animated: true,
         });
-        return next; // dots ko bhi update rakhega
+        return next;
       });
-    }, 3000); // 3 seconds
+    }, 3000);
 
     return () => clearInterval(id);
   }, []);
@@ -125,7 +143,7 @@ export default function PropertyDetailScreen({ navigation }) {
       <Animated.View style={[s.headerWrap, { height: headerH, opacity: headerOpacity }]}>
         <View style={{ width: "100%", height: "100%" }}>
           <FlatList
-            ref={flatRef}                        
+            ref={flatRef}
             data={IMAGES}
             keyExtractor={(_, i) => `hdr-${i}`}
             horizontal
@@ -138,12 +156,12 @@ export default function PropertyDetailScreen({ navigation }) {
             scrollEventThrottle={16}
             bounces={false}
             onScroll={Animated.event(
-              [{ nativeEvent: { contentOffset: { x: xAnim } } }],  
+              [{ nativeEvent: { contentOffset: { x: xAnim } } }],
               {
                 useNativeDriver: false,
                 listener: (e) => {
                   const x = e.nativeEvent.contentOffset.x;
-                  setActiveIndex(Math.round(x / PAGE_W));        
+                  setActiveIndex(Math.round(x / PAGE_W));
                 },
               }
             )}
@@ -170,7 +188,7 @@ export default function PropertyDetailScreen({ navigation }) {
             <MaterialCommunityIcons name="arrow-left" size={moderateScale(20)} color={C.onPrimary} />
           </TouchableOpacity>
           <View style={{ flexDirection: "row" }}>
-            <TouchableOpacity style={[s.iconBtn, { backgroundColor: C.accent + "AA", marginRight: scale(8) }]}>
+            <TouchableOpacity style={[s.iconBtn, { backgroundColor: C.accent + "AA", marginRight: scale(8) }]} >
               <MaterialCommunityIcons name="share-variant" size={moderateScale(20)} color={C.onPrimary} />
             </TouchableOpacity>
             <TouchableOpacity style={[s.iconBtn, { backgroundColor: C.accent + "AA" }]}>
@@ -257,17 +275,18 @@ export default function PropertyDetailScreen({ navigation }) {
 
           <View style={[s.quickRow, { borderTopColor: C.border, borderBottomColor: C.border }]}>
             <TouchableOpacity style={s.quickBtn}>
-              <MaterialCommunityIcons name="phone" size={moderateScale(25)} color={C.info} />
+              <MaterialCommunityIcons name="phone" size={moderateScale(25)} color={C.accent} />
               <Text style={[s.quickTxt, { color: C.onBackground }]}>Call</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={s.quickBtn}>
-              <MaterialCommunityIcons name="chat-processing" size={moderateScale(25)} color={C.info} />
+            <TouchableOpacity style={s.quickBtn} onPress={() => navigation.navigate("DetailChatScreen")}>
+              <MaterialCommunityIcons name="chat-processing" size={moderateScale(25)} color={C.accent} />
               <Text style={[s.quickTxt, { color: C.onBackground }]}>Chat</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={s.quickBtn}>
-              <MaterialCommunityIcons name="calendar" size={moderateScale(25)} color={C.info} />
+            <TouchableOpacity style={s.quickBtn} onPress={() => setVisitOpen(true)}>
+              <MaterialCommunityIcons name="calendar" size={moderateScale(25)} color={C.accent} />
               <Text style={[s.quickTxt, { color: C.onBackground }]}>Schedule visit</Text>
             </TouchableOpacity>
+
           </View>
 
           <Amenities C={C} />
@@ -278,6 +297,14 @@ export default function PropertyDetailScreen({ navigation }) {
           </View>
         </Animated.View>
       </Animated.ScrollView>
+      <ScheduleVisitModal
+        open={visitOpen}
+        onClose={() => setVisitOpen(false)}
+        onSubmit={onSubmitVisit}
+        C={C}
+        loading={submitting}
+      />
+
     </SafeAreaView>
   );
 }
@@ -314,6 +341,293 @@ function Amenities({ C }) {
     </View>
   );
 }
+function ScheduleVisitModal({ open, onClose, onSubmit, C, loading }) {
+  const fade = React.useRef(new Animated.Value(0)).current;
+  const scaleAnim = React.useRef(new Animated.Value(0.95)).current;
+
+  const [fullName, setFullName] = React.useState("");
+  const [phone, setPhone] = React.useState("");
+  const [date, setDate] = React.useState(new Date());
+  const [time, setTime] = React.useState(() => {
+    const t = new Date(); t.setHours(11, 0, 0, 0); return t;
+  });
+  const [notes, setNotes] = React.useState("");
+  const [showDatePicker, setShowDatePicker] = React.useState(false);
+  const [showTimePicker, setShowTimePicker] = React.useState(false);
+
+  React.useEffect(() => {
+    if (open) {
+      Animated.parallel([
+        Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }),
+        Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true, friction: 7 }),
+      ]).start();
+    } else {
+      fade.setValue(0);
+      scaleAnim.setValue(0.95);
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  const canSubmit =
+    fullName.trim().length >= 2 &&
+    phone.trim().length >= 8 &&
+    date && time && !loading;
+
+  const startOfToday = () => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  };
+
+  const isSameDay = (a, b) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+
+
+
+
+  const onDateChange = (event, selectedDate) => {
+    if (Platform.OS === "android") {
+      const { type } = event || {};
+      if (type === "dismissed") {
+        setShowDatePicker(false);
+        return;
+      }
+      if (type === "set" && selectedDate) {
+        const min = startOfToday();
+        const chosen = new Date(selectedDate);
+        if (chosen < min) {
+          setDate(min);
+        } else {
+          setDate(chosen);
+        }
+        setShowDatePicker(false);
+      }
+    } else {
+      if (selectedDate) {
+        const min = startOfToday();
+        const chosen = new Date(selectedDate);
+        setDate(chosen < min ? min : chosen);
+      }
+    }
+  };
+
+  const onTimeChange = (event, selectedTime) => {
+    if (Platform.OS === "android") {
+      const { type } = event || {};
+      if (type === "dismissed") {
+        setShowTimePicker(false);
+        return;
+      }
+      if (type === "set" && selectedTime) {
+        let t = new Date(selectedTime);
+        if (isSameDay(date, new Date())) {
+          const now = new Date();
+          now.setMinutes(now.getMinutes() + 15);
+          if (t < now) t = now;
+        }
+        setTime(t);
+        setShowTimePicker(false);
+      }
+    } else {
+      if (selectedTime) {
+        let t = new Date(selectedTime);
+        if (isSameDay(date, new Date())) {
+          const now = new Date();
+          now.setMinutes(now.getMinutes() + 15);
+          if (t < now) t = now;
+        }
+        setTime(t);
+      }
+    }
+  };
+  return (
+    <Animated.View style={{ ...StyleSheet.absoluteFillObject, zIndex: 200, opacity: fade }}>
+      <TouchableOpacity
+        activeOpacity={1}
+        onPress={onClose}
+        style={{ ...StyleSheet.absoluteFillObject, backgroundColor: C.onBackground + "66" }}
+      />
+
+
+      <View style={{
+        ...StyleSheet.absoluteFillObject,
+        alignItems: "center",
+        justifyContent: "center",
+        padding: scale(16)
+      }}>
+        <Animated.View
+          style={{
+            width: "100%",
+            maxWidth: 520,
+            transform: [{ scale: scaleAnim }],
+            backgroundColor: C.elevated,
+            borderRadius: scale(16),
+            borderColor: C.border,
+            overflow: "hidden",
+            elevation: 20,
+          }}
+        >
+
+          <View style={{ padding: scale(14), borderBottomWidth: 1, borderColor: C.border, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.accent, }}>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <View style={{ width: scale(36), height: scale(36), borderRadius: scale(10), backgroundColor: C.surface, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: C.border, marginRight: scale(10) }}>
+                <MaterialCommunityIcons name="calendar-clock" size={moderateScale(18)} color={C.accent} />
+              </View>
+              <Text style={{ color: C.onPrimary, fontWeight: "800", fontSize: moderateScale(16) }}>
+                Schedule a visit
+              </Text>
+            </View>
+            <TouchableOpacity onPress={onClose} style={{ padding: scale(6) }}>
+              <MaterialCommunityIcons name="close" size={moderateScale(18)} color={C.onPrimary} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={{ padding: scale(14) }}>
+            <View style={{ marginBottom: verticalScale(10) }}>
+              <Text style={{ color: C.muted, fontWeight: "800", fontSize: moderateScale(11), marginBottom: verticalScale(6) }}>
+                FULL NAME
+              </Text>
+              <View style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: scale(12), paddingHorizontal: scale(12), height: verticalScale(44), justifyContent: "center" }}>
+                <TextInput
+                  value={fullName}
+                  onChangeText={setFullName}
+                  placeholder="John Doe"
+                  placeholderTextColor={C.muted}
+                  style={{ color: C.onBackground, fontWeight: "700" }}
+                />
+              </View>
+            </View>
+
+            <View style={{ marginBottom: verticalScale(10) }}>
+              <Text style={{ color: C.muted, fontWeight: "800", fontSize: moderateScale(11), marginBottom: verticalScale(6) }}>
+                PHONE
+              </Text>
+              <View style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: scale(12), paddingHorizontal: scale(12), height: verticalScale(44), justifyContent: "center" }}>
+                <TextInput
+                  value={phone}
+                  onChangeText={setPhone}
+                  keyboardType="phone-pad"
+                  placeholder="98765 43210"
+                  placeholderTextColor={C.muted}
+                  style={{ color: C.onBackground, fontWeight: "700" }}
+                />
+              </View>
+            </View>
+
+            <View style={{ marginBottom: verticalScale(10) }}>
+              <Text style={{ color: C.muted, fontWeight: "800", fontSize: moderateScale(11), marginBottom: verticalScale(6) }}>
+                DATE
+              </Text>
+              <TouchableOpacity
+                onPress={() => setShowDatePicker(v => !v)}
+                activeOpacity={0.9}
+                style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: scale(12), paddingHorizontal: scale(12), height: verticalScale(44), flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+              >
+                <Text style={{ color: C.onBackground, fontWeight: "800" }}>
+                  {date.toDateString()}
+                </Text>
+                <MaterialCommunityIcons name="calendar" size={moderateScale(18)} color={C.accent} />
+              </TouchableOpacity>
+
+              {showDatePicker && (
+                <View style={{ marginTop: verticalScale(8), borderWidth: 1, borderColor: C.border, borderRadius: scale(12), overflow: "hidden", backgroundColor: C.surface }}>
+                  <DateTimePicker
+                    value={date}
+                    mode="date"
+                    display={Platform.OS === "ios" ? "inline" : "default"}
+                    onChange={onDateChange}
+                    minimumDate={startOfToday()}
+                  />
+                </View>
+              )}
+
+            </View>
+
+            <View style={{ marginBottom: verticalScale(10) }}>
+              <Text style={{ color: C.muted, fontWeight: "800", fontSize: moderateScale(11), marginBottom: verticalScale(6) }}>
+                TIME
+              </Text>
+              <TouchableOpacity
+                onPress={() => setShowTimePicker(v => !v)}
+                activeOpacity={0.9}
+                style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: scale(12), paddingHorizontal: scale(12), height: verticalScale(44), flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+              >
+                <Text style={{ color: C.onBackground, fontWeight: "800" }}>
+                  {time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                </Text>
+                <MaterialCommunityIcons name="clock-outline" size={moderateScale(18)} color={C.accent} />
+              </TouchableOpacity>
+
+              {showTimePicker && (
+                <View style={{ marginTop: verticalScale(8), borderWidth: 1, borderColor: C.border, borderRadius: scale(12), overflow: "hidden", backgroundColor: C.surface }}>
+                  <DateTimePicker
+                    value={time}
+                    mode="time"
+                    display={Platform.OS === "ios" ? "spinner" : "default"}
+                    onChange={onTimeChange}
+
+                  />
+                </View>
+              )}
+
+            </View>
+
+            <View style={{ marginBottom: verticalScale(4) }}>
+              <Text style={{ color: C.muted, fontWeight: "800", fontSize: moderateScale(11), marginBottom: verticalScale(6) }}>
+                NOTES (optional)
+              </Text>
+              <View style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: scale(12), paddingHorizontal: scale(12), paddingVertical: verticalScale(8) }}>
+                <TextInput
+                  value={notes}
+                  onChangeText={setNotes}
+                  placeholder="Any special instructions..."
+                  placeholderTextColor={C.muted}
+                  multiline
+                  style={{ color: C.onBackground, fontWeight: "700", minHeight: verticalScale(70) }}
+                />
+              </View>
+            </View>
+          </View>
+
+          <View style={{ padding: scale(14), flexDirection: "row", gap: scale(10) }}>
+            <TouchableOpacity
+              onPress={onClose}
+              disabled={loading}
+              style={{
+                flex: 1, height: verticalScale(44),
+                borderRadius: scale(12), borderWidth: 1, borderColor: C.border,
+                backgroundColor: C.surface, alignItems: "center", justifyContent: "center", flexDirection: "row"
+              }}
+              activeOpacity={0.9}
+            >
+              <MaterialCommunityIcons name="close" size={moderateScale(16)} color={C.onBackground} />
+              <Text style={{ marginLeft: scale(6), fontWeight: "800", color: C.onBackground }}>Cancel</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => onSubmit({ fullName, phone, date, time, notes })}
+              style={{
+                flex: 1, height: verticalScale(44),
+                borderRadius: scale(12), borderWidth: 1, borderColor: C.accent,
+                backgroundColor: C.accent,
+                alignItems: "center", justifyContent: "center", flexDirection: "row"
+              }}
+              activeOpacity={0.9}
+            >
+              <MaterialCommunityIcons name="check" size={moderateScale(16)} color={C.onPrimary} />
+              <Text style={{ marginLeft: scale(6), fontWeight: "800", color: C.onPrimary }}>
+                {loading ? "Submitting..." : "Submit"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
+      </View>
+    </Animated.View>
+  );
+}
 
 const s = StyleSheet.create({
   headerWrap: {
@@ -321,7 +635,8 @@ const s = StyleSheet.create({
     top: 0, left: 0, right: 0,
     overflow: "hidden",
     alignItems: "stretch",
-    justifyContent: "flex-start"
+    justifyContent: "flex-start",
+    marginTop: 40
 
   },
   headerImg: {
@@ -331,7 +646,7 @@ const s = StyleSheet.create({
 
   dotsWrap: {
     position: "absolute",
-    bottom: verticalScale(30), // was 70; keep it near bottom
+    bottom: verticalScale(30),
     left: 0,
     right: 0,
     flexDirection: "row",
@@ -366,6 +681,8 @@ const s = StyleSheet.create({
     borderRadius: scale(10),
     alignItems: "center",
     justifyContent: "center",
+    zIndex: 20,
+    elevation: 20,
   },
 
   tabsBar: {

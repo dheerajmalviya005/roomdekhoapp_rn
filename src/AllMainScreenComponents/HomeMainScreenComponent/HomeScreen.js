@@ -19,6 +19,7 @@ import frame from '../../Assets/Images/download (2).jpg'
 import frame1 from '../../Assets/Images/download (1).jpg'
 import frame2 from '../../Assets/Images/download.jpg'
 import { useNavigation } from "@react-navigation/native";
+import BellBadge from '../Notifications/BellBadge'
 const BANNERS = [
     { id: "b1", title: "Early Bird Discounts", sub: "Book now & save up to 25%", img: frame },
     { id: "b2", title: "Zero Brokerage", sub: "Direct verified properties only", img: frame1 },
@@ -84,12 +85,18 @@ export default function HomeScreen() {
                 </View>
 
                 <View style={s.headerIcons}>
-                    <TouchableOpacity style={[s.hIcon, { backgroundColor: T.accent }]}>
-                        <MaterialCommunityIcons name="bell-outline" size={moderateScale(17)} color={T.onPrimary} />
-                    </TouchableOpacity>
-                    <TouchableOpacity style={[s.hIcon, { backgroundColor: T.accent }]}>
+                    <BellBadge
+                        count={3}                     
+                        iconColor={T.onPrimary}
+                        badgeBg={T.primary}
+                        badgeTextColor={T.onPrimary}
+                        containerStyle={[s.hIcon, { backgroundColor: T.accent }]}
+                        onPress={() => navigation.navigate("NotificationScreen")}
+                        accessibilityLabel="Open notifications"
+                    />
+                    {/* <TouchableOpacity style={[s.hIcon, { backgroundColor: T.accent }]}>
                         <MaterialCommunityIcons name="account-outline" size={moderateScale(17)} color={T.onPrimary} />
-                    </TouchableOpacity>
+                    </TouchableOpacity> */}
                 </View>
             </View>
 
@@ -197,7 +204,7 @@ export default function HomeScreen() {
                     </View>
                 </View>
 
-                <View style={s.toolsRow}>
+                {/* <View style={s.toolsRow}>
                     {TOOLS.map((t) => (
                         <TouchableOpacity key={t.id} style={s.tool}>
                             <View style={[s.toolIcon, { backgroundColor: T.surface }]}>
@@ -206,7 +213,7 @@ export default function HomeScreen() {
                             <Text style={[s.toolTxt, { color: T.onBackground }]}>{t.label}</Text>
                         </TouchableOpacity>
                     ))}
-                </View>
+                </View> */}
 
                 <View style={s.section}>
                     <View style={s.secHeader}>
@@ -271,7 +278,23 @@ export default function HomeScreen() {
                                         <TouchableOpacity style={[s.outlineBtn, { borderColor: T.border }]} onPress={() => navigation.navigate("PropertyDetailScreen")}>
                                             <Text style={[s.outlineTxt, { color: T.onBackground }]}>Details</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity style={[s.fillBtn, { backgroundColor: T.primary }]}>
+                                        <TouchableOpacity style={[s.fillBtn, { backgroundColor: T.primary }]}
+                                            onPress={() =>
+                                                navigation.navigate('DetailChatScreen', {
+                                                    listing: {
+                                                        id: p.id,
+                                                        title: p.title,
+                                                        area: p.area,
+                                                        price: p.price,
+                                                        img: p.img,
+                                                        verified: true,
+                                                        rating: 4.6,
+                                                        distance: '500m'
+                                                    },
+                                                    draft: `Hi, I want to book ${p.title}.`
+                                                })
+                                            }
+                                        >
                                             <Text style={[s.fillTxt, { color: T.onPrimary }]}>Book</Text>
                                         </TouchableOpacity>
                                     </View>
@@ -298,8 +321,8 @@ const s = StyleSheet.create({
     },
 
     locationBar: {
-        flex: 1,                
-        minWidth: 0,           
+        flex: 1,
+        minWidth: 0,
         flexDirection: "row",
         alignItems: "center",
     },
@@ -314,7 +337,7 @@ const s = StyleSheet.create({
     headerIcons: {
         flexDirection: "row",
         alignItems: "center",
-        marginLeft: scale(10),   
+        marginLeft: scale(10),
     },
 
     hIcon: {

@@ -5,6 +5,8 @@ import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityI
 import { scale, verticalScale, moderateScale } from "react-native-size-matters";
 import HomeScreen from '../../AllMainScreenComponents/HomeMainScreenComponent/HomeScreen'
 import WishListScreen from '../../AllMainScreenComponents/WishlistMainScreenComponent/WishlistScreen'
+import TanentProfileScreen from '../../AllMainScreenComponents/ProfileComponent/TenantProfileScreen'
+import ChatListScreen from '../../AllMainScreenComponents/HomeMainScreenComponent/HomeScreenSubComponent/ChatsListScreen'
 
 function Screen({ label }) {
     return (
@@ -15,7 +17,6 @@ function Screen({ label }) {
 }
 
 const SupportScreen = () => <Screen label="Support" />;
-const YouScreen = () => <Screen label="You" />;
 
 const T = {
     activeBg: "#FFE7E7",
@@ -105,13 +106,12 @@ function CustomTabBar({ state, descriptors, navigation }) {
                     };
 
                     const iconName =
-                        route.name === "Home"
-                            ? "layers-triple-outline"
-                            : route.name === "Explore"
-                                ? "compass-outline"
-                                : route.name === "Support"
-                                    ? "headset"
-                                    : "account-outline";
+                        route.name === "Home" ? "layers-triple-outline" :
+                            route.name === "WishList" ? "heart-outline" :
+                                route.name === "Support" ? "headset" :
+                                    route.name === "Chat" ? "message-text-outline" :
+                                        "account-outline";
+
 
                     return (
                         <TouchableOpacity
@@ -179,7 +179,8 @@ export default function App() {
             <Tab.Screen name="Home" component={HomeScreen} />
             <Tab.Screen name="WishList" component={WishListScreen} />
             <Tab.Screen name="Support" component={SupportScreen} />
-            <Tab.Screen name="You" component={YouScreen} />
+             <Tab.Screen name="Chat" component={ChatListScreen} />
+            <Tab.Screen name="Profile" component={TanentProfileScreen} />
         </Tab.Navigator>
     );
 }

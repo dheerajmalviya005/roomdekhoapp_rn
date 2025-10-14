@@ -11,13 +11,15 @@ import BottomTab from '../../AppRoutingNavigation/BottomNavigation/BottomTabs'
 import FeaturedListSeeAllScreen from '../../AllMainScreenComponents/HomeMainScreenComponent/HomeScreenSubComponent/FeaturedListSeeAllScreen'
 import PropertyDetailScreen from '../../AllMainScreenComponents/HomeMainScreenComponent/HomeScreenSubComponent/PropertyDetailScreen'
 import RenterBottomNavigation from '../../owner/RenterAppRouting/RenterBottomNavigation'
-
+import DetailChatScreen from '../../AllMainScreenComponents/HomeMainScreenComponent/HomeScreenSubComponent/DetailChatScreen'
 
 
 import EditRoomScreen from '../../owner/RenterAllMainScreen/RentalCreateRoomComponent/EditRoomScreen'
 import EditProfileScreen from '../../owner/RenterAllMainScreen/RenterProfileComponent/EditComponent/EditProfileScreen'
 import ChangePasswordScreen from '../../owner/RenterAllMainScreen/RenterProfileComponent/EditComponent/ChangePasswordScreen'
 import CreateTicketScreen from '../../owner/RenterAllMainScreen/RentalSupportComponent/SupportSubComponent/CreateTicketScreen'
+import ChatScreen from '../../AllMainScreenComponents/HomeMainScreenComponent/HomeScreenSubComponent/DetailChatScreen';
+import NotificationScreen from '../../AllMainScreenComponents/Notifications/NotificationCenterScreen'
 const Stack = createNativeStackNavigator();
 
 export default function App() {
@@ -32,6 +34,8 @@ export default function App() {
                 <Stack.Screen name="BottomTab" component={BottomTab} />
                 <Stack.Screen name="FeaturedListSeeAllScreen" component={FeaturedListSeeAllScreen} />
                 <Stack.Screen name="PropertyDetailScreen" component={PropertyDetailScreen} />
+                <Stack.Screen name="DetailChatScreen" component={DetailChatScreen} initialParams={{}} />
+                <Stack.Screen name="NotificationScreen" component={NotificationScreen} />
 
 
                 {/* OWNER SIDE ROUTING  */}
@@ -40,6 +44,7 @@ export default function App() {
                 <Stack.Screen name="EditProfileScreen" component={EditProfileScreen} />
                 <Stack.Screen name="ChangePasswordScreen" component={ChangePasswordScreen} />
                 <Stack.Screen name="CreateTicketScreen" component={CreateTicketScreen} />
+                <Stack.Screen name="ChatScreen" component={ChatScreen} />
             </Stack.Navigator>
         </NavigationContainer>
     );

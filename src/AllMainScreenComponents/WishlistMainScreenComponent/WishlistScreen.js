@@ -9,7 +9,8 @@ import {
     Image,
     StyleSheet,
     Alert,
-    StatusBar
+    StatusBar,
+    Dimensions
 } from "react-native";
 import { scale, verticalScale, moderateScale } from "react-native-size-matters";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
@@ -86,7 +87,11 @@ const CHIP_PRESETS = [
     { id: "verified", label: "Verified" },
     { id: "budget", label: "Budget < ₹12k" },
 ];
-
+const SCREEN_W = Dimensions.get("window").width;
+const H_PADDING = scale(16) * 2;
+const GAP = scale(10);
+const CARD_W = (SCREEN_W - H_PADDING - GAP) / 2;
+const CARD_IMG_H = verticalScale(120);
 export default function WishlistScreen({ navigation }) {
     const { theme: T, themeName } = useTheme();
     const [query, setQuery] = useState("");
@@ -153,20 +158,19 @@ export default function WishlistScreen({ navigation }) {
         );
     };
 
-    const renderCard = ({ item, index }) => {
+    const renderCard = ({ item }) => {
         return (
             <View
                 style={[
                     s.card,
                     {
+                        width: CARD_W,               
                         backgroundColor: T.elevated,
                         borderColor: T.border,
-                        marginLeft: index % 2 === 0 ? scale(16) : scale(8),
-                        marginRight: index % 2 === 0 ? scale(8) : scale(16),
                     },
                 ]}
             >
-                <View style={s.imageWrap}>
+                <View style={[s.imageWrap, { height: CARD_IMG_H }]}>
                     <Image
                         source={item.img}
                         style={s.cardImg}
@@ -178,11 +182,7 @@ export default function WishlistScreen({ navigation }) {
                     <View style={s.topOverRow}>
                         {item.verified && (
                             <View style={[s.verifyBadge, { backgroundColor: T.success }]}>
-                                <MaterialCommunityIcons
-                                    name="shield-check"
-                                    size={moderateScale(12)}
-                                    color={T.onSuccess}
-                                />
+                                <MaterialCommunityIcons name="shield-check" size={moderateScale(12)} color={T.onSuccess} />
                                 <Text style={[s.verifyTxt, { color: T.onSuccess }]}>Verified</Text>
                             </View>
                         )}
@@ -191,11 +191,7 @@ export default function WishlistScreen({ navigation }) {
                             style={[s.iconPill, { backgroundColor: T.surface + "B3" }]}
                             onPress={() => confirmRemove(item.id, item.title)}
                         >
-                            <MaterialCommunityIcons
-                                name="heart"
-                                size={moderateScale(16)}
-                                color={T.error}
-                            />
+                            <MaterialCommunityIcons name="heart" size={moderateScale(16)} color={T.error} />
                             <Text style={[s.iconPillTxt, { color: T.onSurface }]}>Saved</Text>
                         </TouchableOpacity>
                     </View>
@@ -212,7 +208,7 @@ export default function WishlistScreen({ navigation }) {
                     </View>
                 </View>
 
-                <View style={{ paddingHorizontal: scale(10), paddingVertical: verticalScale(8) }}>
+                <View style={{ paddingHorizontal: scale(10), paddingVertical: verticalScale(8), flexGrow: 1 }}>
                     <Text style={[s.title, { color: T.onBackground }]} numberOfLines={1}>
                         {item.title}
                     </Text>
@@ -222,39 +218,38 @@ export default function WishlistScreen({ navigation }) {
 
                     <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: verticalScale(6) }}>
                         {(item.tags || []).slice(0, 2).map((tg) => (
-                            <View
-                                key={tg}
-                                style={[
-                                    s.tag,
-                                    { backgroundColor: T.surface, borderColor: T.border },
-                                ]}
-                            >
+                            <View key={tg} style={[s.tag, { backgroundColor: T.surface, borderColor: T.border }]}>
                                 <Text style={[s.tagTxt, { color: T.onBackground }]}>{tg}</Text>
                             </View>
                         ))}
                     </View>
 
-                    <View style={s.metaRow}>
+                    <View style={[s.metaRow, { marginTop: verticalScale(2) }]}>
                         <Text style={[s.price, { color: T.onBackground }]}>{item.priceText}</Text>
-                        <View style={{ flexDirection: "row" }}>
-                            <TouchableOpacity
-                                style={[s.linkBtn]}
-                                onPress={() => navigation?.navigate?.("PropertyDetail", { id: item.id })}
-                            >
-                                <Text style={[s.linkTxt, { color: T.link }]}>Details</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={[s.primaryBtn, { backgroundColor: T.primary }]}
-                                onPress={() => { }}
-                            >
-                                <Text style={[s.primaryTxt, { color: T.onPrimary }]}>Book</Text>
-                            </TouchableOpacity>
-                        </View>
+                    </View>
+
+                    <View style={s.actionsRow}>
+                        <TouchableOpacity
+                            style={[s.rowBtn, s.rowBtnOutline, { borderColor: T.border, backgroundColor: T.surface }]}
+                            onPress={() => navigation?.navigate?.("PropertyDetail", { id: item.id })}
+                            activeOpacity={0.85}
+                        >
+                            <Text style={[s.linkTxt, { color: T.link }]}>Details</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[s.rowBtn, { backgroundColor: T.primary }]}
+                            onPress={() => { }}
+                            activeOpacity={0.9}
+                        >
+                            <Text style={[s.primaryTxt, { color: T.onPrimary }]}>Book</Text>
+                        </TouchableOpacity>
                     </View>
                 </View>
             </View>
         );
     };
+
 
     const Empty = () => (
         <View style={[s.emptyWrap]}>
@@ -281,22 +276,12 @@ export default function WishlistScreen({ navigation }) {
                 backgroundColor={T.background}
             />
             <View style={[s.header, { backgroundColor: T.background }]}>
-                {/* left back */}
-                <TouchableOpacity
-                    style={[s.iconBtn, { backgroundColor: T.surface }]}
-                    onPress={() => navigation?.goBack?.()}
-                >
-                    <MaterialCommunityIcons name="arrow-left" size={moderateScale(20)} color={T.onBackground} />
-                </TouchableOpacity>
-
-                {/* centered title */}
+               
                 <Text style={[s.headerTitle, { color: T.onBackground }]}>Wishlist</Text>
 
-                {/* right spacer */}
                 <View style={[s.iconBtn, { opacity: 0 }]} />
             </View>
 
-            {/* search + sort */}
             <View style={s.searchRow}>
                 <View style={[s.searchBox, { backgroundColor: T.surface }]}>
                     <MaterialCommunityIcons name="magnify" size={moderateScale(20)} color={T.muted} />
@@ -324,19 +309,9 @@ export default function WishlistScreen({ navigation }) {
                     }
                 >
                     <MaterialCommunityIcons name="tune-vertical" size={moderateScale(18)} color={T.onBackground} />
-                    <Text style={[s.sortTxt, { color: T.onBackground }]} numberOfLines={1}>
-                        {sortKey === "recent"
-                            ? "Recently added"
-                            : sortKey === "priceAsc"
-                                ? "Price: Low to High"
-                                : sortKey === "priceDesc"
-                                    ? "Price: High to Low"
-                                    : "Top Rated"}
-                    </Text>
                 </TouchableOpacity>
             </View>
 
-            {/* chips bar */}
             <FlatList
                 data={CHIP_PRESETS}
                 keyExtractor={(c) => c.id}
@@ -347,29 +322,34 @@ export default function WishlistScreen({ navigation }) {
                 renderItem={renderChip}
             />
 
-            {/* results count */}
             <View style={{ paddingHorizontal: scale(16), marginTop: verticalScale(8) }}>
                 <Text style={{ color: T.muted, fontSize: moderateScale(12) }}>
                     {filtered.length} saved {filtered.length === 1 ? "property" : "properties"}
                 </Text>
             </View>
 
-            {/* GRID */}
             <FlatList
                 data={filtered}
                 keyExtractor={(item) => item.id}
                 numColumns={2}
                 showsVerticalScrollIndicator={false}
-                columnWrapperStyle={{ marginTop: verticalScale(12) }}
-                contentContainerStyle={{ paddingBottom: verticalScale(28), paddingTop: verticalScale(8) }}
+                contentContainerStyle={{
+                    paddingHorizontal: scale(16),
+                    paddingTop: verticalScale(8),
+                    paddingBottom: verticalScale(28),
+                }}
+                columnWrapperStyle={{
+                    justifyContent: "space-between",
+                    marginTop: verticalScale(12),
+                }}
                 renderItem={renderCard}
                 ListEmptyComponent={Empty}
             />
+
         </SafeAreaView>
     );
 }
 
-/* -------------------------- STYLES -------------------------- */
 const s = StyleSheet.create({
     header: {
         paddingHorizontal: scale(16),
@@ -378,16 +358,9 @@ const s = StyleSheet.create({
         alignItems: "center",
         justifyContent: "space-between",
     },
-    iconBtn: {
-        width: scale(36),
-        height: scale(36),
-        borderRadius: scale(10),
-        alignItems: "center",
-        justifyContent: "center",
-    },
+    
     headerTitle: {
         flex: 1,
-        textAlign: "center",
         fontSize: moderateScale(16),
         fontWeight: "800",
     },
@@ -404,7 +377,7 @@ const s = StyleSheet.create({
         alignItems: "center",
         borderRadius: scale(12),
         paddingHorizontal: scale(10),
-        height: verticalScale(44),
+        height: verticalScale(34),
     },
     searchInput: {
         flex: 1,
@@ -414,7 +387,7 @@ const s = StyleSheet.create({
     },
     sortBtn: {
         marginLeft: scale(10),
-        height: verticalScale(44),
+        height: verticalScale(34),
         borderRadius: scale(12),
         paddingHorizontal: scale(10),
         flexDirection: "row",
@@ -433,8 +406,9 @@ const s = StyleSheet.create({
         paddingVertical: verticalScale(8),
         borderRadius: scale(20),
         marginRight: scale(8),
+
     },
-    chipTxt: { fontSize: moderateScale(12), fontWeight: "800" },
+    chipTxt: { fontSize: moderateScale(12), fontWeight: "800",textAlign: "center", },
 
     card: {
         // width: (/* width calc handled via margins in renderItem */) 0, // placeholder so we don't put naked string
@@ -514,25 +488,49 @@ const s = StyleSheet.create({
         alignItems: "center",
     },
     price: { fontSize: moderateScale(13), fontWeight: "800" },
-
-    linkBtn: {
-        height: verticalScale(32),
-        paddingHorizontal: scale(10),
-        borderRadius: scale(8),
+    actionsRow: {
+        marginTop: verticalScale(8),
+        flexDirection: "row",
         alignItems: "center",
-        justifyContent: "center",
+        width: "100%",
+
+    },
+
+    actionsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: verticalScale(2),
+    },
+
+    rowBtn: {
+        flex: 1,
+        height: verticalScale(25),
+        borderRadius: scale(8),
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+
+    rowBtnOutline: {
+        borderWidth: 1,
         marginRight: scale(6),
     },
-    linkTxt: { fontSize: moderateScale(12), fontWeight: "800" },
-
-    primaryBtn: {
-        height: verticalScale(32),
-        paddingHorizontal: scale(12),
+    linkBtnFull: {
+        flex: 1,
+        height: verticalScale(25),
         borderRadius: scale(8),
-        alignItems: "center",
-        justifyContent: "center",
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        marginRight: scale(6),
     },
-    primaryTxt: { fontSize: moderateScale(12), fontWeight: "800" },
+    primaryBtnFull: {
+        flex: 1,
+        height: verticalScale(25),
+        borderRadius: scale(8),
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+
 
     // empty state
     emptyWrap: {

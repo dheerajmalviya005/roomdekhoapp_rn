@@ -7,7 +7,7 @@ import RenterHome from '../RenterAllMainScreen/RenterHomeComponent/RenterHome';
 import CreateRoomScreen from '../RenterAllMainScreen/RentalCreateRoomComponent/CreateRoomScreen';
 import RentalSupportScreen from '../RenterAllMainScreen/RentalSupportComponent/SupportScreen';
 import ProfileScreen from '../RenterAllMainScreen/RenterProfileComponent/ProfileScreen';
-import Chatscreen from '../RenterAllMainScreen/RentalChatComponent/ChatScreen'
+import ChatsListScreen from '../RenterAllMainScreen/RentalChatComponent/ChatListScreen'
 
 const T = {
   activeBg: "#FFE7E7",
@@ -198,7 +198,7 @@ export default function App() {
       <Tab.Screen name="Home" component={RenterHome} />
       <Tab.Screen name="Create Room" component={CreateRoomScreen} />
       <Tab.Screen name="Support" component={RentalSupportScreen} />
-      <Tab.Screen name="Chat" component={Chatscreen} />
+      <Tab.Screen name="Chat" component={ChatsListScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
