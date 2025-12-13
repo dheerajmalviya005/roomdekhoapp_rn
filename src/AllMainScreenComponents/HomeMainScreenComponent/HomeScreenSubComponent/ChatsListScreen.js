@@ -12,19 +12,20 @@ import {
     Modal,
     ImageBackground,
     Image,
+    Platform,
 } from "react-native";
 import { scale, verticalScale, moderateScale } from "react-native-size-matters";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
+import LinearGradient from "react-native-linear-gradient";
 import { useTheme } from "../../../Constant/theme";
 import avatar from '../../../Assets/Images/download (2).jpg'
-
 const NOW = Date.now();
 const mins = (m) => new Date(NOW - m * 60 * 1000).toISOString();
 
 const MOCK = [
-    { id: "c1", name: "Accommodation Support", avatar: null, lastMsg: "We’ve confirmed your viewing for Friday 3 PM.", lastAt: mins(8), unread: 2, typing: false, online: true, pinned: true, label: "Team" },
-    { id: "c2", name: "Landlord • Mr. Patel", avatar: null, lastMsg: "Great. I’ll share the tenancy docs shortly.", lastAt: mins(42), unread: 0, typing: true, online: true, pinned: false, label: "Landlord" },
-    { id: "c3", name: "Booking • UL Finance", avatar: null, lastMsg: "Refund has been processed. It’ll reflect in 2–3 days.", lastAt: mins(160), unread: 0, typing: false, online: false, pinned: false, label: "Payments" },
+    { id: "c1", name: "Accommodation Support", avatar: null, lastMsg: "We've confirmed your viewing for Friday 3 PM.", lastAt: mins(8), unread: 2, typing: false, online: true, pinned: true, label: "Team" },
+    { id: "c2", name: "Landlord • Mr. Patel", avatar: null, lastMsg: "Great. I'll share the tenancy docs shortly.", lastAt: mins(42), unread: 0, typing: true, online: true, pinned: false, label: "Landlord" },
+    { id: "c3", name: "Booking • UL Finance", avatar: null, lastMsg: "Refund has been processed. It'll reflect in 2–3 days.", lastAt: mins(160), unread: 0, typing: false, online: false, pinned: false, label: "Payments" },
     { id: "c4", name: "Maintenance Desk", avatar: null, lastMsg: "Can you send a short video of the issue?", lastAt: mins(6), unread: 3, typing: false, online: true, pinned: true, label: "Maintenance" },
     { id: "c5", name: "Landlord • Ms. Turner", avatar: null, lastMsg: "Noted. See you tomorrow!", lastAt: mins(1200), unread: 0, typing: false, online: false, pinned: false, label: "Landlord" },
 ];
@@ -59,8 +60,41 @@ const WALLPAPERS = [
     { id: "w10", name: "Abstract Wave", uri: "https://images.unsplash.com/photo-1496307042754-41f2d7c38a30?q=80&w=1200&auto=format" },
 ];
 
+// Premium shadow configurations
+const SHADOWS = {
+    soft: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        elevation: 3,
+    },
+    medium: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.12,
+        shadowRadius: 12,
+        elevation: 6,
+    },
+    elevated: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.15,
+        shadowRadius: 16,
+        elevation: 10,
+    },
+    glow: (color) => ({
+        shadowColor: color,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.35,
+        shadowRadius: 12,
+        elevation: 8,
+    }),
+};
+
 export default function ChatsListScreen({ navigation }) {
     const { theme: T, themeName } = useTheme();
+    const isDark = themeName === "dark";
 
     const [query, setQuery] = useState("");
     const [tab, setTab] = useState("all");
@@ -96,7 +130,7 @@ export default function ChatsListScreen({ navigation }) {
         if (item.unread) {
             setChats((prev) => prev.map((c) => (c.id === item.id ? { ...c, unread: 0 } : c)));
         }
-        navigation?.navigate?.("DetailChatScreen", { peer: item });
+        navigation?.navigate?.("ChatScreen", { peer: item });
     };
 
     const togglePin = (id) =>
@@ -113,12 +147,16 @@ export default function ChatsListScreen({ navigation }) {
         setWallModal(false);
     };
 
+    // Gradient colors for different elements
+    const primaryGradient = ["#6366F1", "#8B5CF6"];
+    const accentGradient = ["#F59E0B", "#EF4444"];
+
     return (
         <View style={{ flex: 1 }}>
             {bgImage ? (
                 <>
                     <ImageBackground source={{ uri: bgImage.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-                    <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.18)" }]} />
+                    <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.25)" }]} />
                 </>
             ) : null}
 
@@ -126,72 +164,120 @@ export default function ChatsListScreen({ navigation }) {
                 <StatusBar
                     barStyle={themeName === "dark" ? "light-content" : "dark-content"}
                     backgroundColor="transparent"
+                    translucent
                 />
 
+                {/* Premium Header */}
                 <View style={[styles.header, { backgroundColor: "transparent" }]}>
-                    <Text style={[styles.headerTitle, { color: T.onBackground }]}>Chats</Text>
+                    <View>
+                        <Text style={[styles.headerTitle, { color: T.onBackground }]}>Chats</Text>
+                        <Text style={[styles.headerSubtitle, { color: T.muted }]}>
+                            {filtered.length} conversation{filtered.length !== 1 ? 's' : ''}
+                        </Text>
+                    </View>
 
-                    <View style={{ flexDirection: "row" }}>
+                    <View style={{ flexDirection: "row", alignItems: "center" }}>
+                        {/* Wallpaper Icon with Gradient Background */}
                         <TouchableOpacity
-                            style={[styles.hIcon, { backgroundColor: T.surface, marginRight: scale(8) }]}
+                            style={[styles.hIconWrapper, SHADOWS.medium]}
                             onPress={() => setWallModal(true)}
+                            activeOpacity={0.8}
                         >
-                            <MaterialCommunityIcons name="image-multiple" size={moderateScale(18)} color={T.onBackground} />
+                            <LinearGradient
+                                colors={isDark ? ["#374151", "#1F2937"] : ["#F3F4F6", "#E5E7EB"]}
+                                style={styles.hIconGradient}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 1 }}
+                            >
+                                <MaterialCommunityIcons name="image-multiple" size={moderateScale(18)} color={T.onBackground} />
+                            </LinearGradient>
                         </TouchableOpacity>
 
+                        {/* Support Icon with Accent Gradient */}
                         <TouchableOpacity
-                            style={[styles.hIcon, { backgroundColor: T.surface }]}
+                            style={[styles.hIconWrapper, SHADOWS.glow(primaryGradient[0]), { marginLeft: scale(10) }]}
                             onPress={() => navigation?.navigate?.("CreateTicketScreen")}
+                            activeOpacity={0.8}
                         >
-                            <MaterialCommunityIcons name="lifebuoy" size={moderateScale(18)} color={T.onBackground} />
+                            <LinearGradient
+                                colors={primaryGradient}
+                                style={styles.hIconGradient}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 1 }}
+                            >
+                                <MaterialCommunityIcons name="lifebuoy" size={moderateScale(18)} color="#FFFFFF" />
+                            </LinearGradient>
                         </TouchableOpacity>
                     </View>
                 </View>
 
                 <View style={{ paddingHorizontal: scale(16) }}>
-                    <View style={[styles.searchRow, { backgroundColor: T.surface, borderColor: T.border }]}>
-                        <MaterialCommunityIcons name="magnify" size={moderateScale(18)} color={T.muted} />
+                    {/* Premium Search Bar */}
+                    <View style={[
+                        styles.searchRow,
+                        {
+                            backgroundColor: isDark ? "rgba(30,35,50,0.95)" : "#FFFFFF",
+                            borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)",
+                        },
+                        SHADOWS.medium,
+                    ]}>
+                        <MaterialCommunityIcons name="magnify" size={moderateScale(20)} color={T.muted} style={{ marginRight: scale(10) }} />
                         <TextInput
                             value={query}
                             onChangeText={(t) => setQuery(S(t))}
                             placeholder="Search users, teams, messages…"
                             placeholderTextColor={T.muted}
-                            style={{ flex: 1, marginLeft: scale(8), color: T.onBackground, fontWeight: "800", fontSize: moderateScale(13) }}
+                            style={[styles.searchInput, { color: T.onBackground }]}
                         />
                         {query ? (
-                            <TouchableOpacity onPress={() => setQuery("")}>
-                                <MaterialCommunityIcons name="close-circle" size={moderateScale(16)} color={T.muted} />
+                            <TouchableOpacity
+                                onPress={() => setQuery("")}
+                                style={styles.clearButton}
+                            >
+                                <MaterialCommunityIcons name="close-circle" size={moderateScale(18)} color={T.muted} />
                             </TouchableOpacity>
                         ) : null}
                     </View>
 
-                    <View style={{ flexDirection: "row", marginTop: verticalScale(8) }}>
+                    {/* Premium Filter Chips */}
+                    <View style={styles.chipsContainer}>
                         {[
-                            { id: "all", label: "All" },
-                            { id: "unread", label: "Unread" },
-                            { id: "pinned", label: "Pinned" },
+                            { id: "all", label: "All", icon: "message-text-outline" },
+                            { id: "unread", label: "Unread", icon: "email-mark-as-unread" },
                         ].map((t) => {
                             const active = t.id === tab;
                             return (
                                 <TouchableOpacity
                                     key={t.id}
                                     onPress={() => setTab(t.id)}
+                                    activeOpacity={0.8}
                                     style={[
-                                        styles.chip,
-                                        active
-                                            ? { backgroundColor: T.primary, borderColor: T.primary }
-                                            : { backgroundColor: T.chipBg, borderColor: T.border },
+                                        styles.chipWrapper,
+                                        active && SHADOWS.glow(primaryGradient[0]),
                                     ]}
                                 >
-                                    <Text
-                                        style={{
-                                            color: active ? T.onPrimary : T.chipText,
-                                            fontWeight: "800",
-                                            fontSize: moderateScale(12),
-                                        }}
-                                    >
-                                        {t.label}
-                                    </Text>
+                                    {active ? (
+                                        <LinearGradient
+                                            colors={primaryGradient}
+                                            style={styles.chipActive}
+                                            start={{ x: 0, y: 0 }}
+                                            end={{ x: 1, y: 1 }}
+                                        >
+                                            <MaterialCommunityIcons name={t.icon} size={moderateScale(14)} color="#FFFFFF" style={{ marginRight: scale(4) }} />
+                                            <Text style={styles.chipActiveText}>{t.label}</Text>
+                                        </LinearGradient>
+                                    ) : (
+                                        <View style={[
+                                            styles.chipInactive,
+                                            {
+                                                backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.04)",
+                                                borderColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+                                            }
+                                        ]}>
+                                            <MaterialCommunityIcons name={t.icon} size={moderateScale(14)} color={T.muted} style={{ marginRight: scale(4) }} />
+                                            <Text style={[styles.chipInactiveText, { color: T.muted }]}>{t.label}</Text>
+                                        </View>
+                                    )}
                                 </TouchableOpacity>
                             );
                         })}
@@ -201,72 +287,108 @@ export default function ChatsListScreen({ navigation }) {
                 <FlatList
                     data={useMemo(() => filtered, [filtered])}
                     keyExtractor={(i) => i.id}
-                    contentContainerStyle={{ paddingVertical: verticalScale(8), paddingHorizontal: scale(16), }}
-                    ItemSeparatorComponent={() => <View style={{ height: verticalScale(8) }} />}
-                    renderItem={({ item }) => (
-                        <Animated.View
-                            style={{
-                                transform: [{ translateX: slideLeft }],
-                                borderRadius: scale(12),
-                                overflow: "hidden",             
-                            }}>
+                    contentContainerStyle={{ paddingVertical: verticalScale(12), paddingHorizontal: scale(16) }}
+                    ItemSeparatorComponent={() => <View style={{ height: verticalScale(10) }} />}
+                    showsVerticalScrollIndicator={false}
+                    renderItem={({ item, index }) => (
+                        <Animated.View style={[{ transform: [{ translateX: slideLeft }] }]}>
                             <TouchableOpacity
                                 onPress={() => onOpenChat(item)}
                                 onLongPress={() => togglePin(item.id)}
-                                activeOpacity={0.9}
+                                activeOpacity={0.85}
                                 style={[
                                     styles.tile,
-                                    { backgroundColor: T.elevated, },
+                                    {
+                                        backgroundColor: isDark ? "rgba(255,255,255,0.06)" : "#FFFFFF",
+                                        borderColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.05)",
+                                    },
+                                    item.pinned && styles.tilePinned,
+                                    SHADOWS.medium,
                                 ]}
                             >
-                                <View style={[styles.avatar,]}>
-                                    <Image
-                                        source={item?.avatar ? { uri: item.avatar } : avatar}
-                                        style={styles.avatarImg}
-                                        resizeMode="cover"
-                                        onError={(e) => console.log('Avatar load error:', e.nativeEvent?.error)}
-                                    />
-                                    {item.online ? <View style={[styles.dot, { backgroundColor: T.success }]} /> : null}
+
+                                <View style={styles.avatarContainer}>
+                                    {item.online ? (
+                                        <LinearGradient
+                                            colors={["#10B981", "#34D399"]}
+                                            style={styles.avatarRing}
+                                            start={{ x: 0, y: 0 }}
+                                            end={{ x: 1, y: 1 }}
+                                        >
+                                            <View style={[styles.avatarInner, { backgroundColor: isDark ? "#1F2937" : "#FFFFFF" }]}>
+                                                <Image
+                                                    source={item?.avatar ? { uri: item.avatar } : avatar}
+                                                    style={styles.avatarImg}
+                                                    resizeMode="cover"
+                                                />
+                                            </View>
+                                        </LinearGradient>
+                                    ) : (
+                                        <View style={[styles.avatarWrapper, { borderColor: isDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.08)" }]}>
+                                            <Image
+                                                source={item?.avatar ? { uri: item.avatar } : avatar}
+                                                style={styles.avatarImg}
+                                                resizeMode="cover"
+                                            />
+                                        </View>
+                                    )}
+                                    {item.online && (
+                                        <View style={[styles.onlineDot, SHADOWS.glow("#10B981")]}>
+                                            <View style={styles.onlineDotInner} />
+                                        </View>
+                                    )}
                                 </View>
 
-                                <View style={{ flex: 1 }}>
-                                    <View style={{ flexDirection: "row", alignItems: "center" }}>
+                                {/* Chat Content */}
+                                <View style={styles.chatContent}>
+                                    <View style={styles.chatHeader}>
                                         <Text style={[styles.name, { color: T.onBackground }]} numberOfLines={1}>
                                             {item.name}
                                         </Text>
-                                        {item.pinned ? (
-                                            <MaterialCommunityIcons
-                                                name="pin-outline"
-                                                size={moderateScale(14)}
-                                                color={T.accent}
-                                                style={{ marginLeft: scale(6) }}
-                                            />
-                                        ) : null}
+                                        <Text style={[styles.timestamp, { color: item.unread ? T.primary : T.muted }]}>
+                                            {fmtTime(item.lastAt)}
+                                        </Text>
                                     </View>
 
-                                    <Text
-                                        numberOfLines={1}
-                                        style={{ color: item.unread ? T.onBackground : T.muted, fontWeight: item.unread ? "800" : "700" }}
-                                    >
-                                        {item.typing ? "Typing…" : item.lastMsg || "—"}
-                                    </Text>
-                                </View>
-
-                                <View style={{ alignItems: "flex-end", marginLeft: scale(8) }}>
-                                    <Text style={{ color: T.muted, fontWeight: "700", fontSize: moderateScale(10) }}>
-                                        {fmtTime(item.lastAt)}
-                                    </Text>
-                                    {item.unread ? (
-                                        <View style={[styles.unread, { backgroundColor: T.primary }]}>
-                                            <Text style={{ color: T.onPrimary, fontWeight: "900", fontSize: moderateScale(10) }}>
-                                                {item.unread}
+                                    <View style={styles.chatPreview}>
+                                        {item.typing ? (
+                                            <View style={styles.typingContainer}>
+                                                <View style={[styles.typingDot, { backgroundColor: T.primary }]} />
+                                                <View style={[styles.typingDot, styles.typingDotDelay1, { backgroundColor: T.primary }]} />
+                                                <View style={[styles.typingDot, styles.typingDotDelay2, { backgroundColor: T.primary }]} />
+                                                <Text style={[styles.typingText, { color: T.primary }]}>typing</Text>
+                                            </View>
+                                        ) : (
+                                            <Text
+                                                numberOfLines={1}
+                                                style={[
+                                                    styles.lastMessage,
+                                                    {
+                                                        color: item.unread ? T.onBackground : T.muted,
+                                                        fontWeight: item.unread ? "600" : "400",
+                                                    }
+                                                ]}
+                                            >
+                                                {item.lastMsg || "—"}
                                             </Text>
-                                        </View>
-                                    ) : (
-                                        <Text style={{ color: T.muted, fontSize: moderateScale(10), marginTop: verticalScale(4) }}>
-                                            {item.label}
-                                        </Text>
-                                    )}
+                                        )}
+
+                                        {/* Unread Badge or Label */}
+                                        {item.unread ? (
+                                            <LinearGradient
+                                                colors={primaryGradient}
+                                                style={[styles.unreadBadge, SHADOWS.glow(primaryGradient[0])]}
+                                                start={{ x: 0, y: 0 }}
+                                                end={{ x: 1, y: 1 }}
+                                            >
+                                                <Text style={styles.unreadText}>{item.unread}</Text>
+                                            </LinearGradient>
+                                        ) : (
+                                            <View style={[styles.labelBadge, { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(99,102,241,0.08)" }]}>
+                                                <Text style={[styles.labelText, { color: T.primary }]}>{item.label}</Text>
+                                            </View>
+                                        )}
+                                    </View>
                                 </View>
                             </TouchableOpacity>
                         </Animated.View>
@@ -278,44 +400,74 @@ export default function ChatsListScreen({ navigation }) {
                     }}
                 />
 
+                {/* Premium Wallpaper Modal */}
                 <Modal visible={wallModal} transparent animationType="fade" onRequestClose={() => setWallModal(false)}>
-                    <View style={{ flex: 1, backgroundColor: "#0007", alignItems: "center", justifyContent: "center" }}>
-                        <View
-                            style={{
-                                width: "94%",
-                                maxHeight: "78%",
-                                borderRadius: scale(16),
-                                borderWidth: 1,
-                                borderColor: "#ffffff20",
-                                backgroundColor: "#10131aEE",
-                                overflow: "hidden",
-                            }}
-                        >
-                            <View style={{ padding: scale(12), borderBottomWidth: 1, borderBottomColor: "#ffffff22", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                                <Text style={{ color: "#fff", fontWeight: "900", fontSize: moderateScale(14) }}>Choose Image Theme</Text>
-                                <TouchableOpacity onPress={() => setWallModal(false)} style={{ padding: scale(6), borderRadius: scale(8), backgroundColor: "#ffffff22" }}>
-                                    <MaterialCommunityIcons name="close" size={moderateScale(16)} color="#fff" />
+                    <View style={styles.modalOverlay}>
+                        <View style={[styles.modalContent, SHADOWS.elevated]}>
+                            {/* Modal Header */}
+                            <LinearGradient
+                                colors={isDark ? ["#1F2937", "#111827"] : ["#F9FAFB", "#F3F4F6"]}
+                                style={styles.modalHeader}
+                            >
+                                <View>
+                                    <Text style={[styles.modalTitle, { color: isDark ? "#FFFFFF" : "#111827" }]}>
+                                        Choose Theme
+                                    </Text>
+                                    <Text style={[styles.modalSubtitle, { color: isDark ? "#9CA3AF" : "#6B7280" }]}>
+                                        Personalize your chat background
+                                    </Text>
+                                </View>
+                                <TouchableOpacity
+                                    onPress={() => setWallModal(false)}
+                                    style={[styles.modalCloseBtn, { backgroundColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.05)" }]}
+                                >
+                                    <MaterialCommunityIcons name="close" size={moderateScale(18)} color={isDark ? "#FFFFFF" : "#374151"} />
                                 </TouchableOpacity>
-                            </View>
+                            </LinearGradient>
+
+                            {/* Reset Option */}
+                            {bgImage && (
+                                <TouchableOpacity
+                                    onPress={() => { setBgImage(null); setWallModal(false); }}
+                                    style={[styles.resetButton, { borderColor: isDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.1)" }]}
+                                >
+                                    <MaterialCommunityIcons name="refresh" size={moderateScale(16)} color={T.primary} />
+                                    <Text style={[styles.resetText, { color: T.primary }]}>Reset to Default</Text>
+                                </TouchableOpacity>
+                            )}
 
                             <FlatList
                                 data={WALLPAPERS}
                                 keyExtractor={(i) => i.id}
                                 numColumns={2}
-                                contentContainerStyle={{ padding: scale(10) }}
-                                columnWrapperStyle={{ justifyContent: "space-between", marginBottom: scale(10) }}
+                                contentContainerStyle={{ padding: scale(12) }}
+                                columnWrapperStyle={{ justifyContent: "space-between", marginBottom: scale(12) }}
+                                showsVerticalScrollIndicator={false}
                                 renderItem={({ item }) => (
                                     <TouchableOpacity
                                         onPress={() => applyWallpaper(item)}
-                                        activeOpacity={0.9}
-                                        style={{ width: "48%", aspectRatio: 1.4, borderRadius: scale(12), overflow: "hidden", backgroundColor: "#000" }}
+                                        activeOpacity={0.85}
+                                        style={[styles.wallpaperItem, SHADOWS.medium]}
                                     >
-                                        <Image source={{ uri: item.uri }} style={{ width: "100%", height: "100%" }} />
-                                        <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: scale(8), backgroundColor: "rgba(0,0,0,0.35)" }}>
-                                            <Text style={{ color: "#fff", fontWeight: "800", fontSize: moderateScale(11) }} numberOfLines={1}>
+                                        <Image source={{ uri: item.uri }} style={styles.wallpaperImage} />
+                                        <LinearGradient
+                                            colors={["transparent", "rgba(0,0,0,0.7)"]}
+                                            style={styles.wallpaperOverlay}
+                                        >
+                                            <Text style={styles.wallpaperName} numberOfLines={1}>
                                                 {item.name}
                                             </Text>
-                                        </View>
+                                        </LinearGradient>
+                                        {bgImage?.uri === item.uri && (
+                                            <View style={[styles.selectedIndicator, SHADOWS.glow(primaryGradient[0])]}>
+                                                <LinearGradient
+                                                    colors={primaryGradient}
+                                                    style={styles.selectedInner}
+                                                >
+                                                    <MaterialCommunityIcons name="check" size={moderateScale(14)} color="#FFFFFF" />
+                                                </LinearGradient>
+                                            </View>
+                                        )}
                                     </TouchableOpacity>
                                 )}
                             />
@@ -330,75 +482,324 @@ export default function ChatsListScreen({ navigation }) {
 const styles = StyleSheet.create({
     header: {
         paddingHorizontal: scale(16),
-        paddingVertical: verticalScale(10),
+        paddingTop: verticalScale(12),
+        paddingBottom: verticalScale(8),
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        marginTop: 40
     },
-    hIcon: {
-        width: scale(36),
-        height: scale(36),
+    headerTitle: {
+        fontSize: moderateScale(26),
+        fontWeight: "800",
+        letterSpacing: -0.5,
+    },
+    headerSubtitle: {
+        fontSize: moderateScale(12),
+        fontWeight: "500",
+        marginTop: verticalScale(2),
+    },
+    hIconWrapper: {
+        borderRadius: scale(12),
+        overflow: "hidden",
+    },
+    hIconGradient: {
+        width: scale(40),
+        height: scale(40),
+        alignItems: "center",
+        justifyContent: "center",
+    },
+
+    searchRow: {
+        marginTop: verticalScale(12),
+        height: verticalScale(52),
+        borderRadius: scale(16),
+        borderWidth: 1.5,
+        paddingHorizontal: scale(16),
+        flexDirection: "row",
+        alignItems: "center",
+    },
+    searchInput: {
+        flex: 1,
+        fontWeight: "500",
+        fontSize: moderateScale(14),
+        letterSpacing: 0.2,
+    },
+    clearButton: {
+        padding: scale(6),
+        marginLeft: scale(8),
+    },
+
+    chipsContainer: {
+        flexDirection: "row",
+        marginTop: verticalScale(14),
+        marginBottom: verticalScale(4),
+    },
+    chipWrapper: {
+        marginRight: scale(10),
+        borderRadius: scale(22),
+        overflow: "hidden",
+    },
+    chipActive: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: scale(14),
+        paddingVertical: verticalScale(10),
+    },
+    chipActiveText: {
+        color: "#FFFFFF",
+        fontWeight: "700",
+        fontSize: moderateScale(12),
+    },
+    chipInactive: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: scale(14),
+        paddingVertical: verticalScale(10),
+        borderRadius: scale(22),
+        borderWidth: 1,
+    },
+    chipInactiveText: {
+        fontWeight: "600",
+        fontSize: moderateScale(12),
+    },
+
+    tile: {
+        padding: scale(14),
+        flexDirection: "row",
+        alignItems: "center",
+        borderRadius: scale(16),
+        borderWidth: 1,
+        position: "relative",
+        overflow: "hidden",
+    },
+    tilePinned: {
+        borderLeftWidth: scale(3),
+        borderLeftColor: "#F59E0B",
+    },
+    pinnedIndicator: {
+        position: "absolute",
+        top: scale(8),
+        right: scale(8),
+        width: scale(20),
+        height: scale(20),
         borderRadius: scale(10),
         alignItems: "center",
         justifyContent: "center",
     },
-    headerTitle: { fontSize: moderateScale(18), fontWeight: "900" },
 
-    searchRow: {
-        marginTop: verticalScale(6),
-        height: verticalScale(44),
-        borderRadius: scale(12),
-        borderWidth: 1,
-        paddingHorizontal: scale(10),
-        flexDirection: "row",
-        alignItems: "center",
-    },
-
-    chip: {
-        paddingHorizontal: scale(12),
-        paddingVertical: verticalScale(8),
-        borderRadius: scale(20),
-        borderWidth: 1,
-        marginRight: scale(8),
-    },
-
-    tile: {
-        padding: scale(10),
-        flexDirection: "row",
-        alignItems: "center",
-    },
-    avatar: {
-        width: scale(44),
-        height: scale(44),
-        alignItems: "center",
-        justifyContent: "center",
-        marginRight: scale(10),
+    avatarContainer: {
+        marginRight: scale(12),
         position: "relative",
+    },
+    avatarRing: {
+        width: scale(52),
+        height: scale(52),
+        borderRadius: scale(26),
+        padding: scale(2),
+    },
+    avatarInner: {
+        flex: 1,
+        borderRadius: scale(24),
+        padding: scale(1),
+        overflow: "hidden",
+    },
+    avatarWrapper: {
+        width: scale(52),
+        height: scale(52),
+        borderRadius: scale(26),
+        borderWidth: 2,
+        padding: scale(1),
+        overflow: "hidden",
     },
     avatarImg: {
         width: "100%",
         height: "100%",
-        borderRadius: scale(100),
+        borderRadius: scale(24),
     },
-    dot: {
+    onlineDot: {
         position: "absolute",
-        right: scale(-2),
-        bottom: scale(-2),
-        width: scale(12),
-        height: scale(12),
-        borderRadius: scale(6),
-        borderWidth: 2,
-        borderColor: "#fff",
+        right: scale(0),
+        bottom: scale(0),
+        width: scale(16),
+        height: scale(16),
+        borderRadius: scale(8),
+        backgroundColor: "#FFFFFF",
+        alignItems: "center",
+        justifyContent: "center",
     },
-    name: { fontWeight: "900", fontSize: moderateScale(14), flex: 1 },
+    onlineDotInner: {
+        width: scale(10),
+        height: scale(10),
+        borderRadius: scale(5),
+        backgroundColor: "#10B981",
+    },
 
-    unread: {
-        marginTop: verticalScale(4),
-        minWidth: scale(18),
-        height: scale(18),
-        borderRadius: scale(9),
-        paddingHorizontal: scale(5),
+    chatContent: {
+        flex: 1,
+    },
+    chatHeader: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        marginBottom: verticalScale(4),
+    },
+    name: {
+        fontWeight: "700",
+        fontSize: moderateScale(15),
+        flex: 1,
+        marginRight: scale(8),
+    },
+    timestamp: {
+        fontWeight: "600",
+        fontSize: moderateScale(11),
+    },
+
+    chatPreview: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+    },
+    lastMessage: {
+        fontSize: moderateScale(13),
+        flex: 1,
+        marginRight: scale(8),
+    },
+    typingContainer: {
+        flexDirection: "row",
+        alignItems: "center",
+        flex: 1,
+    },
+    typingDot: {
+        width: scale(5),
+        height: scale(5),
+        borderRadius: scale(2.5),
+        marginRight: scale(3),
+        opacity: 0.7,
+    },
+    typingDotDelay1: {
+        opacity: 0.5,
+    },
+    typingDotDelay2: {
+        opacity: 0.3,
+    },
+    typingText: {
+        fontSize: moderateScale(12),
+        fontWeight: "500",
+        marginLeft: scale(4),
+        fontStyle: "italic",
+    },
+
+    unreadBadge: {
+        minWidth: scale(22),
+        height: scale(22),
+        borderRadius: scale(11),
+        paddingHorizontal: scale(6),
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    unreadText: {
+        color: "#FFFFFF",
+        fontWeight: "800",
+        fontSize: moderateScale(11),
+    },
+    labelBadge: {
+        paddingHorizontal: scale(8),
+        paddingVertical: verticalScale(3),
+        borderRadius: scale(8),
+    },
+    labelText: {
+        fontSize: moderateScale(10),
+        fontWeight: "600",
+    },
+
+    // Modal Styles
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: "rgba(0,0,0,0.6)",
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    modalContent: {
+        width: "92%",
+        maxHeight: "80%",
+        borderRadius: scale(20),
+        backgroundColor: "#1F2937",
+        overflow: "hidden",
+    },
+    modalHeader: {
+        padding: scale(16),
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        borderBottomWidth: 1,
+        borderBottomColor: "rgba(255,255,255,0.1)",
+    },
+    modalTitle: {
+        fontWeight: "800",
+        fontSize: moderateScale(18),
+    },
+    modalSubtitle: {
+        fontSize: moderateScale(12),
+        marginTop: verticalScale(2),
+    },
+    modalCloseBtn: {
+        width: scale(36),
+        height: scale(36),
+        borderRadius: scale(12),
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    resetButton: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        marginHorizontal: scale(12),
+        marginTop: scale(12),
+        paddingVertical: verticalScale(10),
+        borderRadius: scale(10),
+        borderWidth: 1,
+        borderStyle: "dashed",
+    },
+    resetText: {
+        fontWeight: "600",
+        fontSize: moderateScale(13),
+        marginLeft: scale(6),
+    },
+
+    wallpaperItem: {
+        width: "48%",
+        aspectRatio: 1.3,
+        borderRadius: scale(14),
+        overflow: "hidden",
+        backgroundColor: "#000",
+    },
+    wallpaperImage: {
+        width: "100%",
+        height: "100%",
+    },
+    wallpaperOverlay: {
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        paddingVertical: scale(10),
+        paddingHorizontal: scale(12),
+    },
+    wallpaperName: {
+        color: "#FFFFFF",
+        fontWeight: "700",
+        fontSize: moderateScale(12),
+    },
+    selectedIndicator: {
+        position: "absolute",
+        top: scale(8),
+        right: scale(8),
+        borderRadius: scale(12),
+    },
+    selectedInner: {
+        width: scale(24),
+        height: scale(24),
+        borderRadius: scale(12),
         alignItems: "center",
         justifyContent: "center",
     },

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Image, StyleSheet, StatusBar, Dimensions } from 'react-native';
-import { getStoredUserPayload } from '../services/authService'; 
+import { getStoredUserPayload } from '../services/authService';
 
 const { width: SW, height: SH } = Dimensions.get('window');
 const IMG = require('../Assets/Images/Blue & Green Modern Property Logo.png');
@@ -26,7 +26,7 @@ export default function Splash({ navigation }) {
         let payload = await getStoredUserPayload();
 
         if (!payload) {
-          if (isActive) navigation.replace('LoginAuthentication');
+          if (isActive) navigation.replace('RenterBottomNavigation');
           return;
         }
 
@@ -34,7 +34,7 @@ export default function Splash({ navigation }) {
         console.log('Role from stored token:', role);
 
         if (!role) {
-          if (isActive) navigation.replace('LoginAuthentication');
+          if (isActive) navigation.replace('RenterBottomNavigation');
           return;
         }
 
@@ -43,13 +43,13 @@ export default function Splash({ navigation }) {
         } else if (role === 'OWNER') {
           if (isActive) navigation.replace('RenterBottomNavigation');
         } else {
-          if (isActive) navigation.replace('LoginAuthentication', {
+          if (isActive) navigation.replace('RenterBottomNavigation', {
             error: 'Access role not assigned. Please contact support.',
           });
         }
       } catch (err) {
         console.log('Splash boot error:', err);
-        if (isActive) navigation.replace('LoginAuthentication');
+        if (isActive) navigation.replace('RenterBottomNavigation');
       }
     };
 

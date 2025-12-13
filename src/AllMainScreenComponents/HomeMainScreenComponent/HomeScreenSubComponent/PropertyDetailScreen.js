@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { scale, verticalScale, moderateScale } from "react-native-size-matters";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
+import LinearGradient from "react-native-linear-gradient";
 import { useTheme } from "../../../Constant/theme";
 import Frame from "../../../Assets/Images/images.jpg";
 import Frame1 from "../../../Assets/Images/edcd54ac11b2e048896b26d337f752ac.jpg";
@@ -168,6 +169,10 @@ export default function PropertyDetailScreen({ navigation }) {
             renderItem={({ item }) => (
               <View style={{ width: PAGE_W, height: "100%" }}>
                 <Image source={item} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                <LinearGradient
+                  colors={["rgba(0,0,0,0.4)", "transparent", "transparent", "rgba(0,0,0,0.6)"]}
+                  style={StyleSheet.absoluteFillObject}
+                />
               </View>
             )}
           />
@@ -182,17 +187,17 @@ export default function PropertyDetailScreen({ navigation }) {
 
         <View style={s.headerTopBar}>
           <TouchableOpacity
-            style={[s.iconBtn, { backgroundColor: C.accent + "AA" }]}
+            style={[s.iconBtn, { backgroundColor: "rgba(0,0,0,0.3)" }]}
             onPress={() => navigation && navigation.goBack && navigation.goBack()}
           >
-            <MaterialCommunityIcons name="arrow-left" size={moderateScale(20)} color={C.onPrimary} />
+            <MaterialCommunityIcons name="arrow-left" size={moderateScale(22)} color="#FFF" />
           </TouchableOpacity>
           <View style={{ flexDirection: "row" }}>
-            <TouchableOpacity style={[s.iconBtn, { backgroundColor: C.accent + "AA", marginRight: scale(8) }]} >
-              <MaterialCommunityIcons name="share-variant" size={moderateScale(20)} color={C.onPrimary} />
+            <TouchableOpacity style={[s.iconBtn, { backgroundColor: "rgba(0,0,0,0.3)", marginRight: scale(8) }]} >
+              <MaterialCommunityIcons name="share-variant" size={moderateScale(22)} color="#FFF" />
             </TouchableOpacity>
-            <TouchableOpacity style={[s.iconBtn, { backgroundColor: C.accent + "AA" }]}>
-              <MaterialCommunityIcons name="heart-outline" size={moderateScale(20)} color={C.onPrimary} />
+            <TouchableOpacity style={[s.iconBtn, { backgroundColor: "rgba(0,0,0,0.3)" }]}>
+              <MaterialCommunityIcons name="heart-outline" size={moderateScale(22)} color="#FFF" />
             </TouchableOpacity>
           </View>
         </View>
@@ -244,59 +249,99 @@ export default function PropertyDetailScreen({ navigation }) {
             },
           ]}
         >
-          <View style={{ paddingHorizontal: scale(16), paddingTop: verticalScale(14) }}>
-            <Text
-              style={{ fontSize: moderateScale(18), fontWeight: "800", color: C.onBackground }}
-              numberOfLines={2}
-            >
-              City View Residency, Near ABC University
-            </Text>
-
-            <View style={{ flexDirection: "row", alignItems: "center", marginTop: verticalScale(6) }}>
-              <MaterialCommunityIcons name="map-marker" size={moderateScale(16)} color={C.muted} />
-              <Text style={{ color: C.muted, marginLeft: scale(4), fontSize: moderateScale(12) }}>
-                0.8 km from campus • Downtown
-              </Text>
+          <View style={{ paddingHorizontal: scale(20), paddingTop: verticalScale(20) }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <View style={{ flex: 1, marginRight: scale(10) }}>
+                <Text
+                  style={{ fontSize: moderateScale(22), fontWeight: "800", color: C.onBackground, lineHeight: moderateScale(28) }}
+                  numberOfLines={2}
+                >
+                  City View Residency
+                </Text>
+                <Text style={{ fontSize: moderateScale(14), color: C.muted, marginTop: verticalScale(4) }}>
+                  Near ABC University
+                </Text>
+              </View>
+              <View style={{ alignItems: "flex-end" }}>
+                <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#FFD166", paddingHorizontal: scale(8), paddingVertical: verticalScale(4), borderRadius: scale(8) }}>
+                  <MaterialCommunityIcons name="star" size={moderateScale(14)} color="#000" />
+                  <Text style={{ color: "#000", marginLeft: scale(4), fontWeight: "800", fontSize: moderateScale(12) }}>4.6</Text>
+                </View>
+                <Text style={{ color: C.muted, fontSize: moderateScale(10), marginTop: verticalScale(2) }}>(128 reviews)</Text>
+              </View>
             </View>
 
-            <View style={{ flexDirection: "row", alignItems: "center", marginTop: verticalScale(8) }}>
-              <MaterialCommunityIcons name="star" size={moderateScale(16)} color="#FFD166" />
-              <Text style={{ color: C.onBackground, marginLeft: scale(4), fontWeight: "800" }}>4.6</Text>
-              <Text style={{ color: C.muted, marginLeft: scale(8) }}>(128 reviews)</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", marginTop: verticalScale(12) }}>
+              <View style={{ width: scale(32), height: scale(32), borderRadius: scale(16), backgroundColor: C.surface, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: C.border }}>
+                <MaterialCommunityIcons name="map-marker" size={moderateScale(18)} color={C.accent} />
+              </View>
+              <View style={{ marginLeft: scale(10) }}>
+                <Text style={{ color: C.onBackground, fontSize: moderateScale(13), fontWeight: "600" }}>
+                  Downtown, Sector 4
+                </Text>
+                <Text style={{ color: C.muted, fontSize: moderateScale(11) }}>
+                  0.8 km from campus
+                </Text>
+              </View>
             </View>
 
-            <View style={{ flexDirection: "row", alignItems: "center", marginTop: verticalScale(10) }}>
-              <Text style={{ color: C.onBackground, fontWeight: "800", fontSize: moderateScale(16) }}>
-                ₹11,500/mo
-              </Text>
-              <Text style={{ color: C.muted, marginLeft: scale(8) }}>bills included</Text>
+            <View style={{ height: 1, backgroundColor: C.border, marginVertical: verticalScale(16) }} />
+
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <View>
+                <Text style={{ color: C.muted, fontSize: moderateScale(12), fontWeight: "600", textTransform: "uppercase" }}>Monthly Rent</Text>
+                <View style={{ flexDirection: "row", alignItems: "baseline" }}>
+                  <Text style={{ color: C.primary, fontWeight: "900", fontSize: moderateScale(24) }}>
+                    ₹11,500
+                  </Text>
+                  <Text style={{ color: C.muted, marginLeft: scale(4), fontSize: moderateScale(14) }}>/mo</Text>
+                </View>
+              </View>
+              <View style={{ backgroundColor: C.surface, paddingHorizontal: scale(10), paddingVertical: verticalScale(6), borderRadius: scale(8), borderWidth: 1, borderColor: C.border }}>
+                <Text style={{ color: C.onBackground, fontSize: moderateScale(11), fontWeight: "700" }}>Bills Included</Text>
+              </View>
             </View>
           </View>
 
-          <View style={[s.quickRow, { borderTopColor: C.border, borderBottomColor: C.border }]}>
-            <TouchableOpacity style={s.quickBtn}>
-              <MaterialCommunityIcons name="phone" size={moderateScale(25)} color={C.accent} />
-              <Text style={[s.quickTxt, { color: C.onBackground }]}>Call</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.quickBtn} onPress={() => navigation.navigate("DetailChatScreen")}>
-              <MaterialCommunityIcons name="chat-processing" size={moderateScale(25)} color={C.accent} />
-              <Text style={[s.quickTxt, { color: C.onBackground }]}>Chat</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.quickBtn} onPress={() => setVisitOpen(true)}>
-              <MaterialCommunityIcons name="calendar" size={moderateScale(25)} color={C.accent} />
-              <Text style={[s.quickTxt, { color: C.onBackground }]}>Schedule visit</Text>
-            </TouchableOpacity>
+          <View style={{ paddingHorizontal: scale(10), marginTop: verticalScale(10) }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: scale(12), paddingVertical: verticalScale(10) }}>
+              <TouchableOpacity style={[s.actionCard, { backgroundColor: C.surface, borderColor: C.border }]} onPress={() => setVisitOpen(true)}>
+                <View style={[s.actionIcon, { backgroundColor: C.accent + "15" }]}>
+                  <MaterialCommunityIcons name="calendar-clock" size={moderateScale(24)} color={C.accent} />
+                </View>
+                <Text style={[s.actionTxt, { color: C.onBackground }]}>Schedule Visit</Text>
+              </TouchableOpacity>
 
+              <TouchableOpacity style={[s.actionCard, { backgroundColor: C.surface, borderColor: C.border }]} onPress={() => navigation.navigate("DetailChatScreen")}>
+                <View style={[s.actionIcon, { backgroundColor: "#4CAF5015" }]}>
+                  <MaterialCommunityIcons name="chat-processing" size={moderateScale(24)} color="#4CAF50" />
+                </View>
+                <Text style={[s.actionTxt, { color: C.onBackground }]}>Chat</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={[s.actionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
+                <View style={[s.actionIcon, { backgroundColor: "#2196F315" }]}>
+                  <MaterialCommunityIcons name="phone" size={moderateScale(24)} color="#2196F3" />
+                </View>
+                <Text style={[s.actionTxt, { color: C.onBackground }]}>Call Host</Text>
+              </TouchableOpacity>
+            </ScrollView>
           </View>
 
           <Amenities C={C} />
-          <View style={{ padding: scale(16) }}>
-            <TouchableOpacity style={[s.primaryBtn, { backgroundColor: C.primary }]}>
-              <Text style={[s.primaryTxt, { color: C.onPrimary }]}>Book now</Text>
-            </TouchableOpacity>
-          </View>
+          <View style={{ height: verticalScale(100) }} />
         </Animated.View>
       </Animated.ScrollView>
+
+      <View style={[s.bottomBar, { backgroundColor: C.surface, borderTopColor: C.border }]}>
+        <View>
+          <Text style={{ color: C.muted, fontSize: moderateScale(12), fontWeight: "600" }}>Total Price</Text>
+          <Text style={{ color: C.onBackground, fontSize: moderateScale(20), fontWeight: "800" }}>₹11,500<Text style={{ fontSize: moderateScale(14), color: C.muted }}>/mo</Text></Text>
+        </View>
+        <TouchableOpacity style={[s.bookBtn, { backgroundColor: C.primary }]}>
+          <Text style={[s.bookBtnTxt, { color: C.onPrimary }]}>Book Now</Text>
+        </TouchableOpacity>
+      </View>
       <ScheduleVisitModal
         open={visitOpen}
         onClose={() => setVisitOpen(false)}
@@ -311,29 +356,39 @@ export default function PropertyDetailScreen({ navigation }) {
 
 
 function Amenities({ C }) {
-  const items = ["Wi-Fi", "Laundry", "Gym", "CCTV", "Study Room", "Cafeteria", "AC", "Parking"];
+  const items = [
+    { name: "Wi-Fi", icon: "wifi" },
+    { name: "Laundry", icon: "washing-machine" },
+    { name: "Gym", icon: "dumbbell" },
+    { name: "CCTV", icon: "cctv" },
+    { name: "Study Room", icon: "book-open-variant" },
+    { name: "Cafeteria", icon: "coffee" },
+    { name: "AC", icon: "air-conditioner" },
+    { name: "Parking", icon: "car" }
+  ];
   return (
-    <View style={{ paddingHorizontal: scale(16), paddingVertical: verticalScale(16) }}>
-      <Text style={{ color: C.onBackground, fontWeight: "800", fontSize: moderateScale(14) }}>
+    <View style={{ paddingHorizontal: scale(20), paddingVertical: verticalScale(10) }}>
+      <Text style={{ color: C.onBackground, fontWeight: "800", fontSize: moderateScale(18), marginBottom: verticalScale(12) }}>
         Amenities
       </Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: verticalScale(8) }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: scale(10) }}>
         {items.map((x) => (
           <View
-            key={x}
+            key={x.name}
             style={{
-              paddingHorizontal: scale(10),
-              paddingVertical: verticalScale(6),
-              borderRadius: scale(16),
+              paddingHorizontal: scale(12),
+              paddingVertical: verticalScale(8),
+              borderRadius: scale(12),
               backgroundColor: C.surface,
               borderWidth: 1,
               borderColor: C.border,
-              marginRight: scale(8),
-              marginBottom: verticalScale(8),
+              flexDirection: "row",
+              alignItems: "center"
             }}
           >
-            <Text style={{ color: C.onBackground, fontWeight: "700", fontSize: moderateScale(12) }}>
-              {x}
+            <MaterialCommunityIcons name={x.icon} size={moderateScale(16)} color={C.accent} style={{ marginRight: scale(6) }} />
+            <Text style={{ color: C.onBackground, fontWeight: "600", fontSize: moderateScale(12) }}>
+              {x.name}
             </Text>
           </View>
         ))}
@@ -358,8 +413,8 @@ function ScheduleVisitModal({ open, onClose, onSubmit, C, loading }) {
   React.useEffect(() => {
     if (open) {
       Animated.parallel([
-        Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }),
-        Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true, friction: 7 }),
+        Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: true }),
+        Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true, friction: 8, tension: 40 }),
       ]).start();
     } else {
       fade.setValue(0);
@@ -369,258 +424,212 @@ function ScheduleVisitModal({ open, onClose, onSubmit, C, loading }) {
 
   if (!open) return null;
 
-  const canSubmit =
-    fullName.trim().length >= 2 &&
-    phone.trim().length >= 8 &&
-    date && time && !loading;
-
   const startOfToday = () => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
     return d;
   };
 
-  const isSameDay = (a, b) =>
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate();
-
-
-
-
   const onDateChange = (event, selectedDate) => {
-    if (Platform.OS === "android") {
-      const { type } = event || {};
-      if (type === "dismissed") {
-        setShowDatePicker(false);
-        return;
-      }
-      if (type === "set" && selectedDate) {
-        const min = startOfToday();
-        const chosen = new Date(selectedDate);
-        if (chosen < min) {
-          setDate(min);
-        } else {
-          setDate(chosen);
-        }
-        setShowDatePicker(false);
-      }
-    } else {
-      if (selectedDate) {
-        const min = startOfToday();
-        const chosen = new Date(selectedDate);
-        setDate(chosen < min ? min : chosen);
-      }
+    if (Platform.OS === "android") setShowDatePicker(false);
+    if (selectedDate) {
+      const min = startOfToday();
+      const chosen = new Date(selectedDate);
+      setDate(chosen < min ? min : chosen);
     }
   };
 
   const onTimeChange = (event, selectedTime) => {
-    if (Platform.OS === "android") {
-      const { type } = event || {};
-      if (type === "dismissed") {
-        setShowTimePicker(false);
-        return;
-      }
-      if (type === "set" && selectedTime) {
-        let t = new Date(selectedTime);
-        if (isSameDay(date, new Date())) {
-          const now = new Date();
-          now.setMinutes(now.getMinutes() + 15);
-          if (t < now) t = now;
-        }
-        setTime(t);
-        setShowTimePicker(false);
-      }
-    } else {
-      if (selectedTime) {
-        let t = new Date(selectedTime);
-        if (isSameDay(date, new Date())) {
-          const now = new Date();
-          now.setMinutes(now.getMinutes() + 15);
-          if (t < now) t = now;
-        }
-        setTime(t);
-      }
+    if (Platform.OS === "android") setShowTimePicker(false);
+    if (selectedTime) {
+      setTime(new Date(selectedTime));
     }
   };
+
   return (
     <Animated.View style={{ ...StyleSheet.absoluteFillObject, zIndex: 200, opacity: fade }}>
       <TouchableOpacity
         activeOpacity={1}
         onPress={onClose}
-        style={{ ...StyleSheet.absoluteFillObject, backgroundColor: C.onBackground + "66" }}
-      />
+        style={{ ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.6)" }}
+      >
+        <LinearGradient
+          colors={["rgba(0,0,0,0.6)", "rgba(0,0,0,0.8)"]}
+          style={StyleSheet.absoluteFillObject}
+        />
+      </TouchableOpacity>
 
 
       <View style={{
         ...StyleSheet.absoluteFillObject,
         alignItems: "center",
         justifyContent: "center",
-        padding: scale(16)
+        padding: scale(20)
       }}>
         <Animated.View
           style={{
             width: "100%",
-            maxWidth: 520,
+            maxWidth: 400,
             transform: [{ scale: scaleAnim }],
             backgroundColor: C.elevated,
-            borderRadius: scale(16),
+            borderRadius: scale(24),
+            borderWidth: 1,
             borderColor: C.border,
             overflow: "hidden",
-            elevation: 20,
+            elevation: 24,
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 10 },
+            shadowOpacity: 0.3,
+            shadowRadius: 20,
           }}
         >
 
-          <View style={{ padding: scale(14), borderBottomWidth: 1, borderColor: C.border, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.accent, }}>
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <View style={{ width: scale(36), height: scale(36), borderRadius: scale(10), backgroundColor: C.surface, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: C.border, marginRight: scale(10) }}>
-                <MaterialCommunityIcons name="calendar-clock" size={moderateScale(18)} color={C.accent} />
-              </View>
-              <Text style={{ color: C.onPrimary, fontWeight: "800", fontSize: moderateScale(16) }}>
-                Schedule a visit
+          <View style={{ padding: scale(20), borderBottomWidth: 1, borderColor: C.border, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.surface }}>
+            <View>
+              <Text style={{ color: C.onBackground, fontWeight: "800", fontSize: moderateScale(18) }}>
+                Schedule a Visit
+              </Text>
+              <Text style={{ color: C.muted, fontSize: moderateScale(12), marginTop: verticalScale(2) }}>
+                See the property in person
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={{ padding: scale(6) }}>
-              <MaterialCommunityIcons name="close" size={moderateScale(18)} color={C.onPrimary} />
+            <TouchableOpacity onPress={onClose} style={{ padding: scale(8), backgroundColor: C.background, borderRadius: scale(12) }}>
+              <MaterialCommunityIcons name="close" size={moderateScale(20)} color={C.onBackground} />
             </TouchableOpacity>
           </View>
 
-          <View style={{ padding: scale(14) }}>
-            <View style={{ marginBottom: verticalScale(10) }}>
-              <Text style={{ color: C.muted, fontWeight: "800", fontSize: moderateScale(11), marginBottom: verticalScale(6) }}>
-                FULL NAME
-              </Text>
-              <View style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: scale(12), paddingHorizontal: scale(12), height: verticalScale(44), justifyContent: "center" }}>
+          <View style={{ padding: scale(20) }}>
+            <View style={{ gap: verticalScale(16) }}>
+              <View>
+                <Text style={{ color: C.onBackground, fontWeight: "700", fontSize: moderateScale(12), marginBottom: verticalScale(6), marginLeft: scale(4) }}>Full Name</Text>
                 <TextInput
                   value={fullName}
                   onChangeText={setFullName}
-                  placeholder="John Doe"
+                  placeholder="e.g. John Doe"
                   placeholderTextColor={C.muted}
-                  style={{ color: C.onBackground, fontWeight: "700" }}
+                  style={{
+                    backgroundColor: C.background,
+                    borderRadius: scale(12),
+                    paddingHorizontal: scale(16),
+                    height: verticalScale(48),
+                    color: C.onBackground,
+                    fontWeight: "600",
+                    borderWidth: 1,
+                    borderColor: C.border
+                  }}
                 />
               </View>
-            </View>
 
-            <View style={{ marginBottom: verticalScale(10) }}>
-              <Text style={{ color: C.muted, fontWeight: "800", fontSize: moderateScale(11), marginBottom: verticalScale(6) }}>
-                PHONE
-              </Text>
-              <View style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: scale(12), paddingHorizontal: scale(12), height: verticalScale(44), justifyContent: "center" }}>
+              <View>
+                <Text style={{ color: C.onBackground, fontWeight: "700", fontSize: moderateScale(12), marginBottom: verticalScale(6), marginLeft: scale(4) }}>Phone Number</Text>
                 <TextInput
                   value={phone}
                   onChangeText={setPhone}
                   keyboardType="phone-pad"
-                  placeholder="98765 43210"
+                  placeholder="e.g. 98765 43210"
                   placeholderTextColor={C.muted}
-                  style={{ color: C.onBackground, fontWeight: "700" }}
+                  style={{
+                    backgroundColor: C.background,
+                    borderRadius: scale(12),
+                    paddingHorizontal: scale(16),
+                    height: verticalScale(48),
+                    color: C.onBackground,
+                    fontWeight: "600",
+                    borderWidth: 1,
+                    borderColor: C.border
+                  }}
                 />
               </View>
-            </View>
 
-            <View style={{ marginBottom: verticalScale(10) }}>
-              <Text style={{ color: C.muted, fontWeight: "800", fontSize: moderateScale(11), marginBottom: verticalScale(6) }}>
-                DATE
-              </Text>
-              <TouchableOpacity
-                onPress={() => setShowDatePicker(v => !v)}
-                activeOpacity={0.9}
-                style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: scale(12), paddingHorizontal: scale(12), height: verticalScale(44), flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
-              >
-                <Text style={{ color: C.onBackground, fontWeight: "800" }}>
-                  {date.toDateString()}
-                </Text>
-                <MaterialCommunityIcons name="calendar" size={moderateScale(18)} color={C.accent} />
-              </TouchableOpacity>
+              <View style={{ flexDirection: "row", gap: scale(12) }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: C.onBackground, fontWeight: "700", fontSize: moderateScale(12), marginBottom: verticalScale(6), marginLeft: scale(4) }}>Date</Text>
+                  <TouchableOpacity
+                    onPress={() => setShowDatePicker(true)}
+                    style={{
+                      backgroundColor: C.background,
+                      borderRadius: scale(12),
+                      paddingHorizontal: scale(16),
+                      height: verticalScale(48),
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      borderWidth: 1,
+                      borderColor: C.border
+                    }}
+                  >
+                    <Text style={{ color: C.onBackground, fontWeight: "600" }}>{date.toLocaleDateString()}</Text>
+                    <MaterialCommunityIcons name="calendar" size={moderateScale(18)} color={C.accent} />
+                  </TouchableOpacity>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: C.onBackground, fontWeight: "700", fontSize: moderateScale(12), marginBottom: verticalScale(6), marginLeft: scale(4) }}>Time</Text>
+                  <TouchableOpacity
+                    onPress={() => setShowTimePicker(true)}
+                    style={{
+                      backgroundColor: C.background,
+                      borderRadius: scale(12),
+                      paddingHorizontal: scale(16),
+                      height: verticalScale(48),
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      borderWidth: 1,
+                      borderColor: C.border
+                    }}
+                  >
+                    <Text style={{ color: C.onBackground, fontWeight: "600" }}>{time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                    <MaterialCommunityIcons name="clock-outline" size={moderateScale(18)} color={C.accent} />
+                  </TouchableOpacity>
+                </View>
+              </View>
 
               {showDatePicker && (
-                <View style={{ marginTop: verticalScale(8), borderWidth: 1, borderColor: C.border, borderRadius: scale(12), overflow: "hidden", backgroundColor: C.surface }}>
-                  <DateTimePicker
-                    value={date}
-                    mode="date"
-                    display={Platform.OS === "ios" ? "inline" : "default"}
-                    onChange={onDateChange}
-                    minimumDate={startOfToday()}
-                  />
-                </View>
-              )}
-
-            </View>
-
-            <View style={{ marginBottom: verticalScale(10) }}>
-              <Text style={{ color: C.muted, fontWeight: "800", fontSize: moderateScale(11), marginBottom: verticalScale(6) }}>
-                TIME
-              </Text>
-              <TouchableOpacity
-                onPress={() => setShowTimePicker(v => !v)}
-                activeOpacity={0.9}
-                style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: scale(12), paddingHorizontal: scale(12), height: verticalScale(44), flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
-              >
-                <Text style={{ color: C.onBackground, fontWeight: "800" }}>
-                  {time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                </Text>
-                <MaterialCommunityIcons name="clock-outline" size={moderateScale(18)} color={C.accent} />
-              </TouchableOpacity>
-
-              {showTimePicker && (
-                <View style={{ marginTop: verticalScale(8), borderWidth: 1, borderColor: C.border, borderRadius: scale(12), overflow: "hidden", backgroundColor: C.surface }}>
-                  <DateTimePicker
-                    value={time}
-                    mode="time"
-                    display={Platform.OS === "ios" ? "spinner" : "default"}
-                    onChange={onTimeChange}
-
-                  />
-                </View>
-              )}
-
-            </View>
-
-            <View style={{ marginBottom: verticalScale(4) }}>
-              <Text style={{ color: C.muted, fontWeight: "800", fontSize: moderateScale(11), marginBottom: verticalScale(6) }}>
-                NOTES (optional)
-              </Text>
-              <View style={{ borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, borderRadius: scale(12), paddingHorizontal: scale(12), paddingVertical: verticalScale(8) }}>
-                <TextInput
-                  value={notes}
-                  onChangeText={setNotes}
-                  placeholder="Any special instructions..."
-                  placeholderTextColor={C.muted}
-                  multiline
-                  style={{ color: C.onBackground, fontWeight: "700", minHeight: verticalScale(70) }}
+                <DateTimePicker
+                  value={date}
+                  mode="date"
+                  display="default"
+                  onChange={onDateChange}
+                  minimumDate={startOfToday()}
                 />
-              </View>
+              )}
+              {showTimePicker && (
+                <DateTimePicker
+                  value={time}
+                  mode="time"
+                  display="default"
+                  onChange={onTimeChange}
+                />
+              )}
             </View>
           </View>
 
-          <View style={{ padding: scale(14), flexDirection: "row", gap: scale(10) }}>
+          <View style={{ padding: scale(20), paddingTop: 0 }}>
             <TouchableOpacity
-              onPress={onClose}
+              onPress={() => onSubmit({ fullName, phone, date, time })}
               disabled={loading}
               style={{
-                flex: 1, height: verticalScale(44),
-                borderRadius: scale(12), borderWidth: 1, borderColor: C.border,
-                backgroundColor: C.surface, alignItems: "center", justifyContent: "center", flexDirection: "row"
+                height: verticalScale(52),
+                borderRadius: scale(14),
+                backgroundColor: C.primary,
+                alignItems: "center",
+                justifyContent: "center",
+                flexDirection: "row",
+                elevation: 4,
+                shadowColor: C.primary,
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.3,
+                shadowRadius: 8,
               }}
-              activeOpacity={0.9}
             >
-              <MaterialCommunityIcons name="close" size={moderateScale(16)} color={C.onBackground} />
-              <Text style={{ marginLeft: scale(6), fontWeight: "800", color: C.onBackground }}>Cancel</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => onSubmit({ fullName, phone, date, time, notes })}
-              style={{
-                flex: 1, height: verticalScale(44),
-                borderRadius: scale(12), borderWidth: 1, borderColor: C.accent,
-                backgroundColor: C.accent,
-                alignItems: "center", justifyContent: "center", flexDirection: "row"
-              }}
-              activeOpacity={0.9}
-            >
-              <MaterialCommunityIcons name="check" size={moderateScale(16)} color={C.onPrimary} />
-              <Text style={{ marginLeft: scale(6), fontWeight: "800", color: C.onPrimary }}>
-                {loading ? "Submitting..." : "Submit"}
-              </Text>
+              {loading ? (
+                <Text style={{ color: C.onPrimary, fontWeight: "800" }}>Processing...</Text>
+              ) : (
+                <>
+                  <Text style={{ color: C.onPrimary, fontWeight: "800", fontSize: moderateScale(16), marginRight: scale(8) }}>Confirm Schedule</Text>
+                  <MaterialCommunityIcons name="arrow-right" size={moderateScale(20)} color={C.onPrimary} />
+                </>
+              )}
             </TouchableOpacity>
           </View>
         </Animated.View>
@@ -636,8 +645,7 @@ const s = StyleSheet.create({
     overflow: "hidden",
     alignItems: "stretch",
     justifyContent: "flex-start",
-    marginTop: 40
-
+    marginTop: 0 // Removed margin to let it sit behind status bar if needed, or keep as is. Let's keep 0 for full bleed.
   },
   headerImg: {
     width: "100%",
@@ -668,7 +676,7 @@ const s = StyleSheet.create({
   },
   headerTopBar: {
     position: "absolute",
-    top: verticalScale(8),
+    top: verticalScale(40), // Adjusted for status bar
     left: scale(16),
     right: scale(16),
     flexDirection: "row",
@@ -676,18 +684,18 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
   },
   iconBtn: {
-    width: scale(36),
-    height: scale(36),
-    borderRadius: scale(10),
+    width: scale(40),
+    height: scale(40),
+    borderRadius: scale(20),
     alignItems: "center",
     justifyContent: "center",
     zIndex: 20,
-    elevation: 20,
+    // elevation: 5, // Removed elevation for cleaner look with glassmorphism bg
   },
 
   tabsBar: {
     position: "absolute",
-    top: 0,
+    top: verticalScale(80), // Adjusted based on header
     left: 0,
     right: 0,
     borderBottomWidth: 1,
@@ -706,39 +714,63 @@ const s = StyleSheet.create({
   },
 
   cardContainer: {
-    borderTopLeftRadius: 25,
-    borderTopRightRadius: 25,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
     zIndex: 3,
-
+    paddingBottom: verticalScale(20),
+    minHeight: SCREEN_H * 0.6, // Ensure it covers enough space
   },
 
-  quickRow: {
-    marginTop: verticalScale(14),
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    paddingVertical: verticalScale(10),
-    paddingHorizontal: scale(16),
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  quickBtn: {
+  actionCard: {
+    width: scale(100),
+    height: verticalScale(90),
+    borderRadius: scale(16),
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
+    padding: scale(8),
   },
-  quickTxt: {
-    marginTop: verticalScale(6),
-    fontSize: moderateScale(12),
+  actionIcon: {
+    width: scale(40),
+    height: scale(40),
+    borderRadius: scale(20),
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: verticalScale(8),
+  },
+  actionTxt: {
+    fontSize: moderateScale(11),
     fontWeight: "700",
+    textAlign: "center",
   },
 
-  primaryBtn: {
+  bottomBar: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: scale(20),
+    paddingVertical: verticalScale(16),
+    borderTopWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: verticalScale(20), // Extra padding for home indicator
+  },
+  bookBtn: {
+    paddingHorizontal: scale(32),
     height: verticalScale(48),
-    borderRadius: scale(12),
+    borderRadius: scale(14),
     alignItems: "center",
     justifyContent: "center",
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
   },
-  primaryTxt: {
-    fontSize: moderateScale(14),
+  bookBtnTxt: {
+    fontSize: moderateScale(16),
     fontWeight: "800",
   },
 });

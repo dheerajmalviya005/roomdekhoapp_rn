@@ -1,4 +1,4 @@
-import React, { useCallback,useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
     SafeAreaView,
     View,
@@ -19,11 +19,14 @@ import {
 } from "react-native";
 import { scale, verticalScale, moderateScale } from "react-native-size-matters";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
+import LinearGradient from "react-native-linear-gradient";
 import { useTheme } from "../../../Constant/theme";
-import images from "../../../Assets/Images/images.jpg"
+import images from "../../../Assets/Images/images.jpg";
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { logoutUser, isAuthenticated } from "../../../services/authService";
 import { useFocusEffect } from "@react-navigation/native";
+const TAB_BAR_SPACE = verticalScale(90);
+
 export default function ProfileScreen({ navigation }) {
     const { theme: T, themeName } = useTheme();
     const [pickerOpen, setPickerOpen] = useState(false);
@@ -115,7 +118,7 @@ export default function ProfileScreen({ navigation }) {
         <SafeAreaView style={{ flex: 1, backgroundColor: T.background }}>
             <StatusBar
                 barStyle={themeName === "dark" ? "light-content" : "dark-content"}
-                backgroundColor={T.background}
+                backgroundColor={themeName === "dark" ? "#1a1a2e" : "#667eea"}
             />
             <View style={[s.header]}>
                 <Text style={[s.headerTitle, { color: T.onBackground }]}>Profile</Text>
@@ -123,27 +126,41 @@ export default function ProfileScreen({ navigation }) {
 
             <ScrollView
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingHorizontal: scale(16), paddingBottom: verticalScale(28) }}
-            >
-                <View style={[s.card, { backgroundColor: T.elevated, borderColor: T.border, paddingVertical: verticalScale(16) }]}>
+                contentContainerStyle={{ paddingHorizontal: scale(16), paddingBottom: TAB_BAR_SPACE + verticalScale(16), }}            >
+                {/* Profile Card with Premium Shadow */}
+                <View style={[s.profileCard, { backgroundColor: T.elevated, borderColor: T.border }]}>
                     <View style={{ alignItems: "center" }}>
-                        <View style={{ width: scale(88), height: scale(88) }}>
+                        {/* Avatar with Glow Effect */}
+                        <View style={s.avatarContainer}>
+                            <LinearGradient
+                                colors={["#667eea", "#764ba2", "#f093fb"]}
+                                style={s.avatarGlow}
+                            />
                             <Image
                                 source={toImageSource(user.avatar) || images}
                                 style={s.avatar}
                                 resizeMode="cover"
                             />
-                            <TouchableOpacity style={[s.camBtn, { backgroundColor: T.primary }]} onPress={onUploadAvatar}>
-                                <MaterialCommunityIcons name="camera" size={moderateScale(16)} color={T.onPrimary} />
+                            <TouchableOpacity style={s.camBtn} onPress={onUploadAvatar}>
+                                <LinearGradient
+                                    colors={["#667eea", "#764ba2"]}
+                                    style={s.camBtnGradient}
+                                >
+                                    <MaterialCommunityIcons name="camera" size={moderateScale(16)} color="#fff" />
+                                </LinearGradient>
                             </TouchableOpacity>
-
                         </View>
 
                         <Text style={[s.name, { color: T.onBackground }]}>{user.name}</Text>
-                        <View style={[s.rolePill, { backgroundColor: T.chipBg, borderColor: T.border }]}>
-                            <MaterialCommunityIcons name="shield-account" size={moderateScale(14)} color={T.chipText} />
-                            <Text style={[s.roleTxt, { color: T.chipText }]}>{user.role}</Text>
-                        </View>
+
+                        {/* Role Badge with Gradient */}
+                        <LinearGradient
+                            colors={themeName === "dark" ? ["#2d2d44", "#1a1a2e"] : ["#f0f4ff", "#e8ecff"]}
+                            style={[s.rolePill, { borderColor: T.border }]}
+                        >
+                            <MaterialCommunityIcons name="shield-account" size={moderateScale(14)} color="#667eea" />
+                            <Text style={[s.roleTxt, { color: "#667eea" }]}>{user.role}</Text>
+                        </LinearGradient>
 
                         <View style={s.contactRow}>
                             <RowIconText icon="email-outline" text={user.email} T={T} />
@@ -151,10 +168,11 @@ export default function ProfileScreen({ navigation }) {
                         </View>
                     </View>
 
+                    {/* KPI Cards with Glass Effect */}
                     <View style={s.kpiRow}>
-                        <Kpi C={T} icon="home-analytics" label="Listings" value={stats.listings} tint={T.info} />
-                        <Kpi C={T} icon="check-decagram" label="Published" value={stats.published} tint={T.success} />
-                        <Kpi C={T} icon="file-document-edit" label="Drafts" value={stats.drafts} tint={T.warning} />
+                        <Kpi C={T} icon="home-analytics" label="Listings" value={stats.listings} tint="#667eea" themeName={themeName} />
+                        <Kpi C={T} icon="check-decagram" label="Published" value={stats.published} tint="#10b981" themeName={themeName} />
+                        <Kpi C={T} icon="file-document-edit" label="Drafts" value={stats.drafts} tint="#f59e0b" themeName={themeName} />
                     </View>
                 </View>
 
@@ -273,10 +291,10 @@ function RowIconText({ icon, text, T }) {
     );
 }
 
-function Kpi({ C, icon, label, value, tint }) {
+function Kpi({ C, icon, label, value, tint, themeName }) {
     return (
-        <View style={[kpiStyles.card, { backgroundColor: C.surface, borderColor: C.border }]}>
-            <View style={[kpiStyles.iconWrap, { backgroundColor: C.surface }]}>
+        <View style={[kpiStyles.card, { backgroundColor: C.surface, borderColor: C.border, shadowColor: tint }]}>
+            <View style={[kpiStyles.iconWrap, { backgroundColor: `${tint}15` }]}>
                 <MaterialCommunityIcons name={icon} size={moderateScale(18)} color={tint} />
             </View>
             <Text style={[kpiStyles.value, { color: C.onBackground }]}>{value}</Text>
@@ -605,6 +623,7 @@ function ConfirmModal({
 }
 
 const s = StyleSheet.create({
+
     header: {
         paddingHorizontal: scale(16),
         paddingVertical: verticalScale(10),
@@ -620,96 +639,167 @@ const s = StyleSheet.create({
         justifyContent: "center",
         backgroundColor: "#0001",
     },
-    headerTitle: { fontSize: moderateScale(16), fontWeight: "800" },
+    headerTitle: { fontSize: moderateScale(26), fontWeight: "800" },
+    headerSubtitle: {
+        fontSize: moderateScale(13),
+        color: "rgba(255,255,255,0.8)",
+        marginTop: verticalScale(4),
+    },
+    iconBtn: {
+        width: scale(36),
+        height: scale(36),
+        borderRadius: scale(10),
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "#0001",
+    },
 
     card: {
-        borderRadius: scale(12),
+        borderRadius: scale(16),
         borderWidth: 1,
         padding: scale(12),
         marginTop: verticalScale(10),
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
+        elevation: 4,
     },
 
+    profileCard: {
+        borderRadius: scale(20),
+        borderWidth: 1,
+        padding: scale(16),
+        paddingVertical: verticalScale(20),
+        shadowColor: "#667eea",
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.15,
+        shadowRadius: 20,
+        elevation: 8,
+    },
+
+    avatarContainer: {
+        width: scale(100),
+        height: scale(100),
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    avatarGlow: {
+        position: "absolute",
+        width: scale(100),
+        height: scale(100),
+        borderRadius: scale(28),
+        opacity: 0.3,
+    },
     avatar: {
-        width: scale(88),
-        height: scale(88),
-        borderRadius: scale(22),
-        borderWidth: 2,
-        borderColor: "#00000010",
+        width: scale(90),
+        height: scale(90),
+        borderRadius: scale(24),
+        borderWidth: 3,
+        borderColor: "#fff",
     },
     camBtn: {
         position: "absolute",
-        right: scale(-4),
-        bottom: scale(-4),
-        width: scale(30),
-        height: scale(30),
-        borderRadius: scale(8),
+        right: scale(0),
+        bottom: scale(0),
+        width: scale(32),
+        height: scale(32),
+        borderRadius: scale(10),
+        overflow: "hidden",
+        shadowColor: "#667eea",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.4,
+        shadowRadius: 8,
+        elevation: 6,
+    },
+    camBtnGradient: {
+        width: "100%",
+        height: "100%",
         alignItems: "center",
         justifyContent: "center",
-        elevation: 3,
     },
-    name: { marginTop: verticalScale(10), fontWeight: "800", fontSize: moderateScale(16) },
+    name: {
+        marginTop: verticalScale(12),
+        fontWeight: "800",
+        fontSize: moderateScale(18),
+        letterSpacing: 0.3,
+    },
     rolePill: {
-        marginTop: verticalScale(6),
+        marginTop: verticalScale(8),
         alignSelf: "center",
-        paddingHorizontal: scale(10),
-        paddingVertical: verticalScale(6),
-        borderRadius: scale(16),
+        paddingHorizontal: scale(14),
+        paddingVertical: verticalScale(8),
+        borderRadius: scale(20),
         borderWidth: 1,
         flexDirection: "row",
         alignItems: "center",
+        shadowColor: "#667eea",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 2,
     },
     roleTxt: { marginLeft: scale(6), fontWeight: "700", fontSize: moderateScale(12) },
 
     contactRow: {
-        marginTop: verticalScale(10),
+        marginTop: verticalScale(12),
         flexDirection: "row",
         alignSelf: "center",
     },
 
     kpiRow: {
-        marginTop: verticalScale(12),
+        marginTop: verticalScale(16),
         flexDirection: "row",
         justifyContent: "space-between",
     },
 
     dangerBtn: {
-        height: verticalScale(44),
-        borderRadius: scale(12),
+        height: verticalScale(48),
+        borderRadius: scale(14),
         alignItems: "center",
         justifyContent: "center",
         flexDirection: "row",
+        shadowColor: "#ef4444",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 2,
     },
     dangerTxt: {
         marginLeft: scale(8),
         fontWeight: "800",
-        fontSize: moderateScale(12),
+        fontSize: moderateScale(13),
     },
 });
 
 const rowStyles = StyleSheet.create({
-    wrap: { flexDirection: "row", alignItems: "center", marginHorizontal: scale(6) },
+    wrap: { flexDirection: "row", alignItems: "center", marginHorizontal: scale(8) },
     txt: { marginLeft: scale(6), fontSize: moderateScale(12), fontWeight: "700" },
 });
 
 const kpiStyles = StyleSheet.create({
     card: {
         flex: 1,
-        borderRadius: scale(12),
+        borderRadius: scale(14),
         borderWidth: 1,
-        padding: scale(10),
+        padding: scale(12),
         marginHorizontal: scale(4),
         alignItems: "center",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 8,
+        elevation: 4,
     },
     iconWrap: {
-        width: scale(30),
-        height: scale(30),
-        borderRadius: scale(8),
+        width: scale(36),
+        height: scale(36),
+        borderRadius: scale(10),
         alignItems: "center",
         justifyContent: "center",
-        marginBottom: verticalScale(6),
+        marginBottom: verticalScale(8),
     },
-    value: { fontSize: moderateScale(16), fontWeight: "800" },
-    label: { marginTop: verticalScale(2), fontSize: moderateScale(11), fontWeight: "600" },
+    value: { fontSize: moderateScale(18), fontWeight: "800" },
+    label: { marginTop: verticalScale(4), fontSize: moderateScale(11), fontWeight: "600" },
 });
 
 const itemStyles = StyleSheet.create({

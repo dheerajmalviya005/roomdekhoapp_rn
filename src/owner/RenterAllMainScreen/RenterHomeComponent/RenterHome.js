@@ -1,4 +1,10 @@
-import React, { useMemo, useState, useRef } from "react";
+import React, {
+    useMemo,
+    useState,
+    useRef,
+    useEffect,
+    useCallback,
+} from "react";
 import {
     SafeAreaView,
     View,
@@ -8,20 +14,25 @@ import {
     FlatList,
     Image,
     StyleSheet,
-    Alert,
     StatusBar,
-    ScrollView
+    ScrollView,
+    Modal,
+    Animated,
+    Easing,
 } from "react-native";
 import { scale, verticalScale, moderateScale } from "react-native-size-matters";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
+import LinearGradient from "react-native-linear-gradient";
 import { useTheme } from "../../../Constant/theme";
-import ConfirmModal from '../ModelCoponent/DeleteModel'
-import BellBadge from '../../../AllMainScreenComponents/Notifications/BellBadge'
+import ConfirmModal from "../ModelCoponent/DeleteModel";
+import BellBadge from "../../../AllMainScreenComponents/Notifications/BellBadge";
+import { fetchRooms, deleteRoom } from "../../../services/userService";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import Video from "react-native-video";
+const TAB_BAR_SPACE = verticalScale(90);
 
 const INR = (n) =>
-    typeof n === "number"
-        ? "₹" + n.toLocaleString("en-IN")
-        : "₹0";
+    typeof n === "number" ? "₹" + n.toLocaleString("en-IN") : "₹0";
 
 const daysFromToday = (iso) => {
     if (!iso) return null;
@@ -44,141 +55,131 @@ const isAvailableNow = (iso) => {
     return diff !== null && diff <= 0;
 };
 
-const toTitle = (s) => (s || "").replace(/_/g, " ").toLowerCase().replace(/(^|\s)\S/g, (t) => t.toUpperCase());
+const toTitle = (s) =>
+    (s || "")
+        .replace(/_/g, " ")
+        .toLowerCase()
+        .replace(/(^|\s)\S/g, (t) => t.toUpperCase());
 
-const ONLINE_IMAGES_BY_TYPE = {
-    exterior: [
-        "https://picsum.photos/id/1003/800/480",
-        "https://picsum.photos/id/1016/800/480",
-        "https://picsum.photos/id/1020/800/480",
-    ],
-    "living room": [
-        "https://picsum.photos/id/1067/800/480",
-        "https://picsum.photos/id/1043/800/480",
-        "https://picsum.photos/id/1050/800/480",
-    ],
-    bedroom: [
-        "https://picsum.photos/id/1011/800/480",
-        "https://picsum.photos/id/1012/800/480",
-        "https://picsum.photos/id/1013/800/480",
-    ],
-    kitchen: [
-        "https://picsum.photos/id/292/800/480",
-        "https://picsum.photos/id/1080/800/480",
-        "https://picsum.photos/id/1084/800/480",
-    ],
-    bathroom: [
-        "https://picsum.photos/id/1025/800/480",
-        "https://picsum.photos/id/1027/800/480",
-        "https://picsum.photos/id/1028/800/480",
-    ],
-};
-
-const ROOM_TYPES = ["exterior", "living room", "bedroom", "kitchen", "bathroom"];
-
-
-const roomImages = (seed = "", _tags = []) => {
-    const n = Math.max(0, String(seed).length);
-    return ROOM_TYPES.map((t, i) => {
-        const pool = ONLINE_IMAGES_BY_TYPE[t];
-        const idx = (n + i) % pool.length;
-        return pool[idx];
-    });
-};
-
-
-const MOCK = [
-    {
-        title: "City View Residency",
-        description: "Corner apartment with ample light",
-        rent: 11500,
-        deposit: 30000,
-        availability_from: "2025-10-18",
-        bedrooms: 2,
-        sqft_area: 820,
-        furnished_type: "SEMI_FURNISHED",
-        floor: 4,
-        living_preference: "INDEPENDENT",
-        tenant_preferences: ["FAMILY"],
-        images: roomImages("city-view", ["apartment", "modern"]),
-        amenities: ["Wi-Fi", "Laundry", "Gym", "CCTV"],
-        rules: ["No smoking indoor"],
-        location_address: "Near ABC University",
-        location_lat: 28.61,
-        location_long: 77.21,
-        area: "Downtown",
-        published: true,
-        id: "L1",
-    },
-    {
-        title: "Green Park Studios",
-        description: "Compact studio close to campus",
-        rent: 14000,
-        deposit: 25000,
-        availability_from: "2025-10-01",
-        bedrooms: 1,
-        sqft_area: 420,
-        furnished_type: "FURNISHED",
-        floor: 2,
-        living_preference: "INDEPENDENT",
-        tenant_preferences: ["FAMILY"],
-        images: roomImages("green-park", ["studio", "compact"]),
-        amenities: ["Wi-Fi", "Study Room"],
-        rules: [],
-        location_address: "5 mins from campus",
-        location_lat: 28.61,
-        location_long: 77.21,
-        area: "Green Park",
-        published: true,
-        id: "L2",
-    },
-    {
-        title: "Riverside PG",
-        description: "Budget rooms riverside",
-        rent: 9000,
-        deposit: 10000,
-        availability_from: "2025-11-05",
-        bedrooms: 1,
-        sqft_area: 300,
-        furnished_type: "UNFURNISHED",
-        floor: 1,
-        living_preference: "INDEPENDENT",
-        tenant_preferences: ["FAMILY"],
-        images: roomImages("riverside-pg", ["pg", "budget"]),
-        amenities: ["CCTV"],
-        rules: ["No pets"],
-        location_address: "Riverside",
-        location_lat: 28.61,
-        location_long: 77.21,
-        area: "Old Town",
-        published: false,
-        id: "L3",
-    },
-];
 const CHIPS = [
-    { id: "all", label: "All" },
-    { id: "upcoming", label: "Upcoming" },
-    { id: "unpublished", label: "Unpublished" },
-    { id: "family", label: "Family-only" },
-    { id: "furnished", label: "Furnished" },
+    { id: "all", label: "All", icon: "format-list-bulleted" },
+    { id: "upcoming", label: "Upcoming", icon: "calendar-clock" },
+    { id: "unpublished", label: "Unpublished", icon: "eye-off-outline" },
+    { id: "family", label: "Family-only", icon: "account-group" },
+    { id: "furnished", label: "Furnished", icon: "sofa" },
 ];
+
+
+const isVideoMedia = (item) => {
+    if (!item) return false;
+
+    let uri = "";
+    let type = "";
+
+    if (typeof item === "string") {
+        uri = item;
+    } else {
+        uri =
+            item.uri ||
+            item.url ||
+            item.video_url ||
+            item.image_url ||
+            item.file ||
+            "";
+        type = item.type || item.mime_type || "";
+    }
+
+    const lowerUri = (uri || "").toLowerCase();
+
+    if (type && type.toLowerCase().startsWith("video")) return true;
+
+    if (
+        lowerUri.endsWith(".mp4") ||
+        lowerUri.endsWith(".mov") ||
+        lowerUri.endsWith(".mkv") ||
+        lowerUri.endsWith(".avi")
+    ) {
+        return true;
+    }
+    return false;
+};
 
 export default function RenterHome({ navigation }) {
     const { theme: T, themeName } = useTheme();
     const [query, setQuery] = useState("");
     const [chip, setChip] = useState("all");
     const [sortKey, setSortKey] = useState("recent");
-    const [data, setData] = useState(MOCK);
+    const [data, setData] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [confirm, setConfirm] = useState({ open: false, id: null, title: "" });
+    const [deleting, setDeleting] = useState(false);
+    const [errorModal, setErrorModal] = useState({
+        visible: false,
+        message: "",
+    });
+
     const scrollRef = useRef(null);
     const chipLayouts = useRef({});
-    const kpi = useMemo(() => {
-        const total = data.length;
-        const active = data.filter((x) => x.published).length;
-        const upcoming = data.filter((x) => isUpcoming(x.availability_from)).length;
-        const unpublished = data.filter((x) => !x.published).length;
-        return { total, active, upcoming, unpublished };
-    }, [data]);
+    const isMountedRef = useRef(true);
+    const fabScale = useRef(new Animated.Value(1)).current;
 
+    const loadRooms = useCallback(async () => {
+        try {
+            setLoading(true);
+            console.log("📡 RenterHome → loading rooms from API...");
+            const res = await fetchRooms({ sort: "distance", offset: 0, limit: 20 });
+            if (!isMountedRef.current) return;
+
+            console.log("📦 RenterHome → setting data:", res.items);
+            setData(res.items || []);
+            setErrorModal({ visible: false, message: "" });
+        } catch (err) {
+            console.error("❌ RenterHome → failed to load rooms:", err);
+            if (!isMountedRef.current) return;
+
+            const msg =
+                err?.response?.data?.detail ||
+                err?.message ||
+                "Unable to load rooms. Please try again.";
+            setErrorModal({
+                visible: true,
+                message: msg,
+            });
+        } finally {
+            if (!isMountedRef.current) return;
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        loadRooms();
+        return () => {
+            isMountedRef.current = false;
+        };
+    }, [loadRooms]);
+    useEffect(() => {
+        const loopAnim = Animated.loop(
+            Animated.sequence([
+                Animated.timing(fabScale, {
+                    toValue: 1.08,
+                    duration: 900,
+                    useNativeDriver: true,
+                }),
+                Animated.timing(fabScale, {
+                    toValue: 1,
+                    duration: 900,
+                    useNativeDriver: true,
+                }),
+            ])
+        );
+
+        loopAnim.start();
+
+        return () => {
+            loopAnim.stop();
+        };
+    }, [fabScale]);
     const filtered = useMemo(() => {
         let list = [...data];
 
@@ -202,15 +203,24 @@ export default function RenterHome({ navigation }) {
             });
         }
 
-        if (chip === "upcoming") list = list.filter((x) => isUpcoming(x.availability_from));
+        if (chip === "upcoming")
+            list = list.filter((x) => isUpcoming(x.availability_from));
         if (chip === "unpublished") list = list.filter((x) => !x.published);
-        if (chip === "family") list = list.filter((x) => (x.tenant_preferences || []).includes("FAMILY"));
-        if (chip === "furnished") list = list.filter((x) => (x.furnished_type || "").includes("FURNISHED"));
+        if (chip === "family")
+            list = list.filter((x) =>
+                (x.tenant_preferences || []).includes("FAMILY")
+            );
+        if (chip === "furnished")
+            list = list.filter((x) =>
+                (x.furnished_type || "").includes("FURNISHED")
+            );
 
         if (sortKey === "rentAsc") list.sort((a, b) => a.rent - b.rent);
         if (sortKey === "rentDesc") list.sort((a, b) => b.rent - a.rent);
-        if (sortKey === "areaAsc") list.sort((a, b) => (a.area || "").localeCompare(b.area || ""));
-        if (sortKey === "areaDesc") list.sort((a, b) => (b.area || "").localeCompare(a.area || ""));
+        if (sortKey === "areaAsc")
+            list.sort((a, b) => (a.area || "").localeCompare(b.area || ""));
+        if (sortKey === "areaDesc")
+            list.sort((a, b) => (b.area || "").localeCompare(a.area || ""));
 
         return list;
     }, [data, query, chip, sortKey]);
@@ -221,20 +231,44 @@ export default function RenterHome({ navigation }) {
         );
     };
 
-    const [confirm, setConfirm] = useState({ open: false, id: null, title: "" });
 
     const deleteListing = (id, title) => {
         setConfirm({ open: true, id, title });
     };
-    const onConfirmDelete = () => {
-        setData((prev) => prev.filter((x) => x.id !== confirm.id));
-        setConfirm({ open: false, id: null, title: "" });
+
+    const onConfirmDelete = async () => {
+        try {
+            if (!confirm.id) return;
+
+            setDeleting(true);
+
+            console.log("🗑️ Deleting room →", confirm.id);
+
+            await deleteRoom(confirm.id);
+
+            setData((prev) => prev.filter((x) => x.id !== confirm.id));
+
+            setConfirm({ open: false, id: null, title: "" });
+        } catch (err) {
+            console.error("❌ Failed to delete room:", err);
+            const msg =
+                err?.data?.detail ||
+                err?.response?.data?.detail ||
+                err?.message ||
+                "Unable to delete room. Please try again.";
+
+            setErrorModal({
+                visible: true,
+                message: msg,
+            });
+        } finally {
+            setDeleting(false);
+        }
     };
+
     const onCancelDelete = () => setConfirm({ open: false, id: null, title: "" });
 
-
-
-    const renderChip = (id, label) => {
+    const renderChip = ({ id, label, icon }) => {
         const active = chip === id;
 
         const handlePress = () => {
@@ -256,9 +290,10 @@ export default function RenterHome({ navigation }) {
                     const { x, width } = e.nativeEvent.layout;
                     chipLayouts.current[id] = { x, width };
                 }}
-                style={{ marginRight: scale(8) }}
+                style={s.chipOuter}
             >
                 <TouchableOpacity
+                    activeOpacity={0.85}
                     onPress={handlePress}
                     style={[
                         s.chip,
@@ -268,7 +303,7 @@ export default function RenterHome({ navigation }) {
                                 borderColor: T.primary,
                                 transform: [{ scale: 1.02 }],
                                 shadowColor: T.shadow,
-                                shadowOpacity: 0.1,
+                                shadowOpacity: 0.14,
                                 shadowRadius: 6,
                                 shadowOffset: { width: 0, height: 3 },
                                 elevation: 2,
@@ -279,10 +314,28 @@ export default function RenterHome({ navigation }) {
                             },
                     ]}
                 >
-                    <Text style={[s.chipTxt, { color: active ? T.onPrimary : T.chipText }]}>{label}</Text>
+                    {icon ? (
+                        <MaterialCommunityIcons
+                            name={icon}
+                            size={moderateScale(14)}
+                            color={active ? T.onPrimary : T.chipText}
+                            style={s.chipIcon}
+                        />
+                    ) : null}
+
+                    <Text
+                        style={[
+                            s.chipTxt,
+                            { color: active ? T.onPrimary : T.chipText },
+                        ]}
+                    >
+                        {label}
+                    </Text>
                 </TouchableOpacity>
 
-                {active ? <View style={[s.activeUnderline, { backgroundColor: T.primary }]} /> : null}
+                {active ? (
+                    <View style={[s.activeUnderline, { backgroundColor: T.primary }]} />
+                ) : null}
             </View>
         );
     };
@@ -292,169 +345,444 @@ export default function RenterHome({ navigation }) {
         const diff = daysFromToday(item.availability_from);
         const upcoming = isUpcoming(item.availability_from);
         const availableNow = isAvailableNow(item.availability_from);
-        const imgSrc =
-            item.images && item.images.length
-                ? { uri: item.images[0] }
-                : null;
-
+        const media = [
+            ...(item.images || []),
+            ...(((item.raw && item.raw.videos) || item.videos) || []),
+        ];
         return (
-            <View style={[s.card, { backgroundColor: T.elevated, borderColor: T.border }]}>
-                <View style={s.thumbWrap}>
-                    <ImageCarousel images={item.images || []} T={T} />
-
-                </View>
-
-                <View style={s.cardBody}>
-                    <Text style={[s.title, { color: T.onBackground }]} numberOfLines={1}>
-                        {item.title || "Untitled"}
-                    </Text>
-                    <Text style={[s.sub, { color: T.muted }]} numberOfLines={1}>
-                        {(item.area ? item.area + " • " : "") + (item.location_address || "—")}
-                    </Text>
-
-                    <View style={s.row}>
-                        <Text style={[s.price, { color: T.onBackground }]}>{INR(item.rent)}/mo</Text>
-                        <Text style={[s.mini, { color: T.muted }]}>Deposit {INR(item.deposit)}</Text>
+            <View style={s.cardShadow}>
+                <View
+                    style={[s.card, { backgroundColor: T.elevated, borderColor: T.border }]}
+                >
+                    <View style={s.carouselContainer}>
+                        <ImageCarousel images={media} T={T} />
+                        <LinearGradient
+                            colors={[T.primary, T.primaryVariant || T.secondary]}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={s.priceBadge}
+                        >
+                            <Text style={s.priceBadgeText}>{INR(item.rent)}</Text>
+                            <Text style={s.priceBadgeSub}>/month</Text>
+                        </LinearGradient>
+                        {(availableNow || upcoming) && (
+                            <View style={[
+                                s.statusPill,
+                                { backgroundColor: availableNow ? T.success : T.info }
+                            ]}>
+                                <View style={s.statusDot} />
+                                <Text style={[s.statusText, { color: availableNow ? T.onSuccess : T.onPrimary }]}>
+                                    {availableNow ? "Available" : `In ${diff}d`}
+                                </Text>
+                            </View>
+                        )}
                     </View>
 
-                    <View style={s.specs}>
-                        <Spec icon="bed" label={`${item.bedrooms || 0} BR`} T={T} />
-                        <Spec icon="ruler-square" label={`${item.sqft_area || 0} sqft`} T={T} />
-                        <Spec icon="sofa" label={toTitle(item.furnished_type || "—")} T={T} />
-                        <Spec icon="stairs" label={`Floor ${item.floor ?? "—"}`} T={T} />
-                    </View>
-
-                    <View style={s.specs}>
-                        <Spec icon="account-group" label={(item.tenant_preferences || []).join(", ") || "—"} T={T} />
-                        <Spec icon="home-city" label={toTitle(item.living_preference || "—")} T={T} />
-                        <Spec icon="playlist-check" label={`${(item.amenities || []).length} amenities`} T={T} />
-                        <Spec icon="book-check" label={`${(item.rules || []).length} rules`} T={T} />
-                    </View>
-
-                    <View style={s.availabilityRow}>
-                        {availableNow && (
-                            <Tag color={T.success} textColor={T.onSuccess} label="Available now" />
-                        )}
-                        {upcoming && (
-                            <Tag color={T.info} textColor={T.onPrimary} label={`Available in ${diff}d`} />
-                        )}
-                        {!availableNow && !upcoming && (
-                            <Tag color={T.muted} textColor={T.onBackground} label="—" />
-                        )}
-                        <Text style={[s.dateTxt, { color: T.muted }]}>
-                            From {item.availability_from || "—"}
+                    <View style={s.cardBody}>
+                        <Text
+                            style={[s.title, { color: T.onBackground }]}
+                            numberOfLines={1}
+                        >
+                            {item.title || "Untitled"}
                         </Text>
-                    </View>
-
-                    <View style={s.actions}>
-                        <TouchableOpacity
-                            style={[s.btnGhost, { borderColor: T.border }]}
-                            onPress={() => navigation?.navigate?.("EditRoomScreen", { id: item.id })}
-                        >
-                            <MaterialCommunityIcons name="pencil" size={moderateScale(16)} color={T.onBackground} />
-                            <Text style={[s.btnGhostTxt, { color: T.onBackground }]}>Edit</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={[s.btnPrimary, { backgroundColor: item.published ? T.warning : T.primary }]}
-                            onPress={() => togglePublish(item.id)}
-                        >
+                        <View style={s.locationRow}>
                             <MaterialCommunityIcons
-                                name={item.published ? "eye-off-outline" : "check-circle-outline"}
-                                size={moderateScale(16)}
-                                color={item.published ? T.onWarning : T.onPrimary}
+                                name="map-marker"
+                                size={moderateScale(14)}
+                                color={T.primary}
                             />
-                            <Text
-                                style={[
-                                    s.btnPrimaryTxt,
-                                    { color: item.published ? T.onWarning : T.onPrimary },
-                                ]}
-                            >
-                                {item.published ? "Unpublish" : "Publish"}
+                            <Text style={[s.sub, { color: T.muted }]} numberOfLines={1}>
+                                {(item.area ? item.area + " • " : "") +
+                                    (item.location_address || "—")}
                             </Text>
-                        </TouchableOpacity>
+                        </View>
 
-                        <TouchableOpacity
-                            style={[s.btnDanger, { backgroundColor: T.error }]}
-                            onPress={() => deleteListing(item.id, item.title)}
-                        >
-                            <MaterialCommunityIcons name="delete-outline" size={moderateScale(16)} color={T.onError} />
-                            <Text style={[s.btnDangerTxt, { color: T.onError }]}>Delete</Text>
-                        </TouchableOpacity>
+                        {/* Deposit Info */}
+                        <View style={[s.depositRow, { backgroundColor: T.chipBg }]}>
+                            <MaterialCommunityIcons
+                                name="shield-check"
+                                size={moderateScale(14)}
+                                color={T.accent}
+                            />
+                            <Text style={[s.depositText, { color: T.onBackground }]}>
+                                Security Deposit: {INR(item.deposit)}
+                            </Text>
+                        </View>
+
+                        {/* Specs Grid */}
+                        <View style={s.specsGrid}>
+                            <SpecCard icon="bed" value={item.bedrooms || 0} label="Beds" T={T} />
+                            <SpecCard icon="ruler-square" value={item.sqft_area || 0} label="Sq.ft" T={T} />
+                            <SpecCard icon="sofa" value="" label={toTitle(item.furnished_type || "—")} T={T} />
+                            <SpecCard icon="stairs" value={item.floor ?? "—"} label="Floor" T={T} />
+                        </View>
+
+                        {/* Tags Row */}
+                        <View style={s.tagsRow}>
+                            {(item.tenant_preferences || []).slice(0, 2).map((pref, i) => (
+                                <View key={i} style={[s.miniTag, { backgroundColor: T.chipBg, borderColor: T.border }]}>
+                                    <Text style={[s.miniTagText, { color: T.chipText }]}>{toTitle(pref)}</Text>
+                                </View>
+                            ))}
+                            {(item.amenities || []).length > 0 && (
+                                <View style={[s.miniTag, { backgroundColor: T.accent + '20', borderColor: T.accent + '40' }]}>
+                                    <MaterialCommunityIcons name="star" size={moderateScale(10)} color={T.accent} />
+                                    <Text style={[s.miniTagText, { color: T.accent, marginLeft: scale(4) }]}>
+                                        {(item.amenities || []).length} Amenities
+                                    </Text>
+                                </View>
+                            )}
+                        </View>
+
+                        {/* Action Buttons */}
+                        <View style={s.actions}>
+                            <TouchableOpacity
+                                style={[s.btnGhost, { borderColor: T.border, backgroundColor: T.surface }]}
+                                activeOpacity={0.7}
+                                onPress={() =>
+                                    navigation?.navigate?.("EditRoomScreen", {
+                                        room: {
+                                            ...item,
+                                            videos:
+                                                (item.raw && item.raw.videos) ||
+                                                item.videos ||
+                                                [],
+                                        },
+                                    })
+                                }
+                            >
+                                <MaterialCommunityIcons
+                                    name="pencil-outline"
+                                    size={moderateScale(16)}
+                                    color={T.onBackground}
+                                />
+                                <Text style={[s.btnGhostTxt, { color: T.onBackground }]}>
+                                    Edit
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={[s.btnPrimary]}
+                                activeOpacity={0.85}
+                                onPress={() => togglePublish(item.id)}
+                            >
+                                <LinearGradient
+                                    colors={item.published
+                                        ? [T.warning, T.secondaryVariant || '#D95845']
+                                        : [T.primary, T.primaryVariant || T.secondary]}
+                                    start={{ x: 0, y: 0 }}
+                                    end={{ x: 1, y: 0 }}
+                                    style={s.btnGradient}
+                                >
+                                    <MaterialCommunityIcons
+                                        name={item.published ? "eye-off-outline" : "check-circle-outline"}
+                                        size={moderateScale(16)}
+                                        color={item.published ? T.onWarning : T.onPrimary}
+                                    />
+                                    <Text
+                                        style={[
+                                            s.btnPrimaryTxt,
+                                            { color: item.published ? T.onWarning : T.onPrimary },
+                                        ]}
+                                    >
+                                        {item.published ? "Unpublish" : "Publish"}
+                                    </Text>
+                                </LinearGradient>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={[s.btnDanger, { backgroundColor: T.error + '15', borderColor: T.error + '30' }]}
+                                activeOpacity={0.7}
+                                onPress={() => deleteListing(item.id, item.title)}
+                            >
+                                <MaterialCommunityIcons
+                                    name="trash-can-outline"
+                                    size={moderateScale(16)}
+                                    color={T.error}
+                                />
+                            </TouchableOpacity>
+                        </View>
                     </View>
                 </View>
             </View>
         );
     };
 
+
+    if (loading) {
+        return (
+            <SafeAreaView
+                style={{
+                    flex: 1,
+                    backgroundColor: T.background,
+                    justifyContent: "center",
+                    alignItems: "center",
+                }}
+            >
+                <MaterialCommunityIcons
+                    name="home-search-outline"
+                    size={moderateScale(32)}
+                    color={T.muted}
+                />
+                <Text
+                    style={{
+                        color: T.onBackground,
+                        marginTop: verticalScale(8),
+                        fontWeight: "600",
+                    }}
+                >
+                    Loading rooms...
+                </Text>
+            </SafeAreaView>
+        );
+    }
+
     return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: T.background, }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: T.background }}>
             <StatusBar
                 barStyle={themeName === "dark" ? "light-content" : "dark-content"}
                 backgroundColor={T.background}
             />
+            {/* Enhanced Header */}
             <View style={s.header}>
-                <View style={s.locationBar}>
-                    <MaterialCommunityIcons
-                        name="map-marker-outline"
-                        size={moderateScale(18)}
-                        color={T.primary}
-                    />
-                    <Text
-                        style={[s.locationTxt, { color: T.onBackground }]}
-                        numberOfLines={1}
-                        ellipsizeMode="tail"
-                    >
-                        Your city • Choose campus/location
-                    </Text>
+                <View style={s.headerContent}>
+                    <Text style={[s.welcomeText, { color: T.muted }]}>Welcome back 👋</Text>
+                    <View style={s.locationBar}>
+                        <View style={[s.locationIcon, { backgroundColor: T.primary + '15' }]}>
+                            <MaterialCommunityIcons
+                                name="map-marker"
+                                size={moderateScale(16)}
+                                color={T.primary}
+                            />
+                        </View>
+                        <View style={s.locationTextWrap}>
+                            <Text
+                                style={[s.locationTxt, { color: T.onBackground }]}
+                                numberOfLines={1}
+                                ellipsizeMode="tail"
+                            >
+                                Your Properties
+                            </Text>
+                            <Text style={[s.locationSubTxt, { color: T.muted }]}>
+                                Manage your listings
+                            </Text>
+                        </View>
+                    </View>
                 </View>
 
                 <View style={s.headerIcons}>
                     <BellBadge
                         count={3}
                         iconColor={T.onPrimary}
-                        badgeBg={T.primary}
-                        badgeTextColor={T.onPrimary}
+                        badgeBg={T.error}
+                        badgeTextColor={T.onError}
                         containerStyle={[s.hIcon, { backgroundColor: T.accent }]}
                         onPress={() => navigation.navigate("NotificationScreen")}
                         accessibilityLabel="Open notifications"
                     />
-                    {/* <TouchableOpacity style={[s.hIcon, { backgroundColor: T.accent }]}>
-                        <MaterialCommunityIcons name="account-outline" size={moderateScale(17)} color={T.onPrimary} />
-                    </TouchableOpacity> */}
                 </View>
             </View>
 
-            <View style={{ paddingHorizontal: scale(16), marginTop: verticalScale(6) }}>
+            <View
+                style={[
+                    s.chipStrip,
+                    { borderColor: T.border },
+                ]}
+            >
                 <ScrollView
                     ref={scrollRef}
                     horizontal
                     showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ flexDirection: "row", alignItems: "center", paddingRight: scale(16) }}
+                    contentContainerStyle={s.chipScrollContent}
                 >
-                    {CHIPS.map(c => renderChip(c.id, c.label))}
+                    {CHIPS.map((c) => renderChip(c))}
                 </ScrollView>
             </View>
 
 
-            <FlatList
-                data={filtered}
-                keyExtractor={(item) => item.id}
-                renderItem={renderItem}
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingHorizontal: scale(16), paddingBottom: verticalScale(20), paddingTop: verticalScale(10) }}
-                ItemSeparatorComponent={() => <View style={{ height: verticalScale(10) }} />}
-            />
+            {filtered.length === 0 ? (
+                <View style={[emptyStyles.wrap, { backgroundColor: T.background }]}>
+                    <MaterialCommunityIcons
+                        name="home-city-outline"
+                        size={moderateScale(46)}
+                        color={T.muted}
+                    />
+                    <Text
+                        style={[emptyStyles.title, { color: T.onBackground }]}
+                    >
+                        No rooms found right now
+                    </Text>
+                    <Text
+                        style={[emptyStyles.subtitle, { color: T.muted }]}
+                    >
+                        Try clearing filters or refresh to see latest rooms near you.
+                    </Text>
+
+                    <TouchableOpacity
+                        style={[
+                            emptyStyles.btn,
+                            { backgroundColor: T.primary },
+                        ]}
+                        onPress={() => {
+                            setChip("all");
+                            setQuery("");
+                            loadRooms();
+                        }}
+                    >
+                        <MaterialCommunityIcons
+                            name="home-refresh-outline"
+                            size={moderateScale(18)}
+                            color={T.onPrimary}
+                        />
+                        <Text
+                            style={[
+                                emptyStyles.btnTxt,
+                                { color: T.onPrimary },
+                            ]}
+                        >
+                            Refresh rooms
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+            ) : (
+                <FlatList
+                    data={filtered}
+                    keyExtractor={(item) => item.id}
+                    renderItem={renderItem}
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={{
+                        paddingHorizontal: scale(16),
+                        paddingBottom: verticalScale(20),
+                        paddingTop: verticalScale(10),
+                        paddingBottom: TAB_BAR_SPACE,
+                    }}
+                    ItemSeparatorComponent={() => (
+                        <View style={{ height: verticalScale(10) }} />
+                    )}
+                />
+            )}
+            <Animated.View
+                style={[
+                    s.fab,
+                    {
+                        shadowColor: T.primary,
+                        transform: [{ scale: fabScale }],
+                    },
+                ]}
+            >
+                <TouchableOpacity
+                    activeOpacity={0.9}
+                    style={s.fabInner}
+                    onPress={() => navigation?.navigate?.("CreateRoomScreen")}
+                >
+                    <LinearGradient
+                        colors={[T.primary, T.primaryVariant || T.secondary]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={s.fabGradient}
+                    >
+                        <MaterialCommunityIcons
+                            name="plus"
+                            size={moderateScale(28)}
+                            color={T.onPrimary}
+                        />
+                    </LinearGradient>
+                </TouchableOpacity>
+            </Animated.View>
+
+
             <ConfirmModal
                 visible={confirm.open}
                 title="Delete listing?"
                 subtitle={`"${confirm.title}" will be permanently removed.`}
-                confirmText="Delete"
+                confirmText={deleting ? "Deleting..." : "Delete"}
                 cancelText="Cancel"
                 danger
-                onCancel={onCancelDelete}
-                onConfirm={onConfirmDelete}
+                onCancel={deleting ? undefined : onCancelDelete}
+                onConfirm={deleting ? undefined : onConfirmDelete}
             />
+
+
+
+            <Modal
+                transparent
+                animationType="fade"
+                visible={errorModal.visible}
+                onRequestClose={() =>
+                    setErrorModal((prev) => ({ ...prev, visible: false }))
+                }
+            >
+                <View style={modalStyles.backdrop}>
+                    <View
+                        style={[
+                            modalStyles.card,
+                            { backgroundColor: T.elevated, borderColor: T.border },
+                        ]}
+                    >
+                        <MaterialCommunityIcons
+                            name="home-alert-outline"
+                            size={moderateScale(40)}
+                            color={T.error}
+                        />
+                        <Text
+                            style={[modalStyles.title, { color: T.onBackground }]}
+                        >
+                            Cannot load rooms
+                        </Text>
+                        <Text
+                            style={[modalStyles.message, { color: T.muted }]}
+                        >
+                            {errorModal.message ||
+                                "Something went wrong while fetching rooms. Please check your connection and try again."}
+                        </Text>
+
+                        <View style={modalStyles.actions}>
+                            <TouchableOpacity
+                                style={[
+                                    modalStyles.btnGhost,
+                                    { borderColor: T.border },
+                                ]}
+                                onPress={() =>
+                                    setErrorModal({ visible: false, message: "" })
+                                }
+                            >
+                                <Text
+                                    style={[
+                                        modalStyles.btnGhostTxt,
+                                        { color: T.onBackground },
+                                    ]}
+                                >
+                                    Close
+                                </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[
+                                    modalStyles.btnPrimary,
+                                    { backgroundColor: T.primary },
+                                ]}
+                                onPress={() => {
+                                    setErrorModal({ visible: false, message: "" });
+                                    loadRooms();
+                                }}
+                            >
+                                <MaterialCommunityIcons
+                                    name="refresh"
+                                    size={moderateScale(16)}
+                                    color={T.onPrimary}
+                                />
+                                <Text
+                                    style={[
+                                        modalStyles.btnPrimaryTxt,
+                                        { color: T.onPrimary },
+                                    ]}
+                                >
+                                    Retry
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 }
@@ -462,8 +790,15 @@ export default function RenterHome({ navigation }) {
 function Spec({ icon, label, T }) {
     return (
         <View style={specStyles.wrap}>
-            <MaterialCommunityIcons name={icon} size={moderateScale(14)} color={T.muted} />
-            <Text style={[specStyles.txt, { color: T.onBackground }]} numberOfLines={1}>
+            <MaterialCommunityIcons
+                name={icon}
+                size={moderateScale(14)}
+                color={T.muted}
+            />
+            <Text
+                style={[specStyles.txt, { color: T.onBackground }]}
+                numberOfLines={1}
+            >
                 {label}
             </Text>
         </View>
@@ -472,8 +807,53 @@ function Spec({ icon, label, T }) {
 function Tag({ color, textColor, label }) {
     return (
         <View style={[tagStyles.wrap, { backgroundColor: color }]}>
-            <Text style={[tagStyles.txt, { color: textColor }]} numberOfLines={1}>{label}</Text>
+            <Text
+                style={[tagStyles.txt, { color: textColor }]}
+                numberOfLines={1}
+            >
+                {label}
+            </Text>
         </View>
+    );
+}
+
+function SpecCard({ icon, value, label, T }) {
+    return (
+        <View
+            style={[
+                specCardStyles.wrap,
+                { backgroundColor: T.surface, borderColor: T.border },
+            ]}
+        >
+            <View
+                style={[
+                    specCardStyles.iconWrap,
+                    { backgroundColor: T.primary + "15" },
+                ]}
+            >
+                <MaterialCommunityIcons
+                    name={icon}
+                    size={moderateScale(16)}
+                    color={T.primary}
+                />
+            </View>
+
+            <View style={specCardStyles.textRow}>
+                {value !== "" && (
+                    <Text style={[specCardStyles.value, { color: T.onBackground }]}>
+                        {value}
+                    </Text>
+                )}
+
+                <Text
+                    style={[specCardStyles.label, { color: T.muted }]}
+                    numberOfLines={1}
+                >
+                    {value !== "" ? `  ${label}` : label}
+                </Text>
+            </View>
+        </View>
+
     );
 }
 function ImageCarousel({ images = [], T }) {
@@ -481,7 +861,58 @@ function ImageCarousel({ images = [], T }) {
     const [w, setW] = useState(0);
     const scrollRef = useRef(null);
 
-    const hasImages = Array.isArray(images) && images.length > 0;
+    const baseOrigin = useMemo(() => {
+        if (!Array.isArray(images)) return "";
+        for (const item of images) {
+            let cand = null;
+            if (item && typeof item === "object") {
+                cand = item.url || item.uri;
+            } else if (typeof item === "string") {
+                cand = item;
+            }
+            if (typeof cand === "string" && cand.startsWith("http")) {
+                const match = /^https?:\/\/[^/]+/i.exec(cand);
+                if (match) return match[0];
+            }
+        }
+        return "";
+    }, [images]);
+
+    const mediaItems = useMemo(() => {
+        if (!Array.isArray(images)) return [];
+        return images
+            .map((item) => {
+                let uri = "";
+
+                if (typeof item === "string") {
+                    uri = item;
+                } else if (item && typeof item === "object") {
+                    uri =
+                        item.uri ||
+                        item.url ||
+                        item.video_url ||
+                        item.image_url ||
+                        item.file ||
+                        "";
+                }
+
+                if (!uri) return null;
+
+                if (uri.startsWith("/") && baseOrigin) {
+                    uri = `${baseOrigin}${uri}`;
+                }
+
+                const isVideo = isVideoMedia(item) || /\.mp4$/i.test(uri);
+
+                return {
+                    uri,
+                    kind: isVideo ? "video" : "image",
+                };
+            })
+            .filter((m) => m && typeof m.uri === "string" && m.uri.length > 0);
+    }, [images, baseOrigin]);
+
+    const hasMedia = mediaItems.length > 0;
 
     const onLayout = (e) => {
         const width = e.nativeEvent.layout.width || 0;
@@ -495,14 +926,26 @@ function ImageCarousel({ images = [], T }) {
         if (next !== idx) setIdx(next);
     };
 
-    if (!hasImages) {
+    if (!hasMedia) {
         return (
-            <View style={[s.thumbWrap, { backgroundColor: T.surface, alignItems: "center", justifyContent: "center" }]}>
-                <MaterialCommunityIcons name="image-off-outline" size={moderateScale(22)} color={T.muted} />
+            <View
+                style={[
+                    s.thumbWrap,
+                    {
+                        backgroundColor: T.surface,
+                        alignItems: "center",
+                        justifyContent: "center",
+                    },
+                ]}
+            >
+                <MaterialCommunityIcons
+                    name="image-off-outline"
+                    size={moderateScale(22)}
+                    color={T.muted}
+                />
             </View>
         );
     }
-
     return (
         <View style={s.thumbWrap} onLayout={onLayout}>
             <ScrollView
@@ -513,18 +956,74 @@ function ImageCarousel({ images = [], T }) {
                 scrollEventThrottle={16}
                 onScroll={onScroll}
             >
-                {images.map((uri, i) => (
-                    <Image
-                        key={i}
-                        source={{ uri }}
-                        style={[s.thumb, { width: w }]}
-                        resizeMode="cover"
-                    />
-                ))}
+                {mediaItems.map((m, i) => {
+                    if (m.kind === "video") {
+                        return (
+                            <View key={i} style={[s.thumb, { width: w }]}>
+                                <Video
+                                    source={{ uri: m.uri }}
+                                    style={StyleSheet.absoluteFill}
+                                    resizeMode="cover"
+                                    paused={idx !== i}
+                                    controls
+                                />
+                                <View
+                                    style={{
+                                        position: "absolute",
+                                        right: scale(8),
+                                        bottom: scale(8),
+                                        backgroundColor: "rgba(0,0,0,0.5)",
+                                        borderRadius: scale(14),
+                                        paddingHorizontal: scale(8),
+                                        paddingVertical: verticalScale(4),
+                                        flexDirection: "row",
+                                        alignItems: "center",
+                                    }}
+                                >
+                                    <MaterialCommunityIcons
+                                        name="play-circle-outline"
+                                        size={moderateScale(16)}
+                                        color="#fff"
+                                    />
+                                    <Text
+                                        style={{
+                                            color: "#fff",
+                                            marginLeft: scale(4),
+                                            fontSize: moderateScale(10),
+                                            fontWeight: "700",
+                                        }}
+                                    >
+                                        Video
+                                    </Text>
+                                </View>
+                            </View>
+                        );
+                    }
+
+                    return (
+                        <Image
+                            key={i}
+                            source={{ uri: m.uri }}
+                            style={[s.thumb, { width: w }]}
+                            resizeMode="cover"
+                        />
+                    );
+                })}
             </ScrollView>
 
+            <View style={s.mediaBadge}>
+                <MaterialCommunityIcons
+                    name="image-multiple-outline"
+                    size={moderateScale(14)}
+                    color="#fff"
+                />
+                <Text style={s.mediaBadgeTxt}>
+                    {`${Math.min(idx + 1, mediaItems.length)}/${mediaItems.length}`}
+                </Text>
+            </View>
+
             <View style={[dotStyles.wrap, { backgroundColor: T.dotBackdrop }]}>
-                {images.map((_, i) => (
+                {mediaItems.map((_, i) => (
                     <View
                         key={i}
                         style={[
@@ -539,53 +1038,132 @@ function ImageCarousel({ images = [], T }) {
             </View>
         </View>
     );
+
 }
 
-const s = StyleSheet.create({
 
+
+
+const s = StyleSheet.create({
     header: {
         paddingHorizontal: scale(16),
-        paddingTop: verticalScale(6),
-        paddingBottom: verticalScale(8),
+        paddingTop: verticalScale(12),
+        paddingBottom: verticalScale(12),
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
         marginTop: 30,
     },
 
-    locationBar: {
+    headerContent: {
         flex: 1,
-        minWidth: 0,
+    },
+
+    welcomeText: {
+        fontSize: moderateScale(12),
+        fontWeight: "600",
+        marginBottom: verticalScale(4),
+    },
+
+    locationBar: {
         flexDirection: "row",
         alignItems: "center",
     },
 
-    locationTxt: {
+    locationIcon: {
+        width: scale(36),
+        height: scale(36),
+        borderRadius: scale(12),
+        alignItems: "center",
+        justifyContent: "center",
+    },
+
+    locationTextWrap: {
+        marginLeft: scale(10),
         flex: 1,
-        marginLeft: scale(6),
-        fontSize: moderateScale(12),
-        fontWeight: "600",
+    },
+
+    locationTxt: {
+        fontSize: moderateScale(16),
+        fontWeight: "800",
+        letterSpacing: -0.3,
+    },
+
+    locationSubTxt: {
+        fontSize: moderateScale(11),
+        fontWeight: "500",
+        marginTop: verticalScale(2),
     },
 
     headerIcons: {
         flexDirection: "row",
         alignItems: "center",
-        marginLeft: scale(10),
     },
 
-    hIcon: {
-        width: scale(26),
-        height: scale(26),
-        borderRadius: scale(18),
+    hIcon: { width: scale(26), height: scale(26), borderRadius: scale(18), alignItems: "center", justifyContent: "center", marginLeft: scale(8), },
+
+    thumbWrap: {
+        width: "100%",
+        height: verticalScale(180),
+        overflow: "hidden",
+    },
+
+    thumb: {
+        width: "100%",
+        height: "100%",
+        borderTopLeftRadius: scale(14),
+        borderTopRightRadius: scale(14),
+    },
+
+    fab: {
+        position: "absolute",
+        right: scale(20),
+        width: scale(60),
+        height: scale(60),
+        borderRadius: scale(20),
         alignItems: "center",
         justifyContent: "center",
-        marginLeft: scale(8),
+        elevation: 10,
+        shadowOpacity: 0.35,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 6 },
+        bottom: TAB_BAR_SPACE,
     },
 
+    fabInner: {
+        width: "100%",
+        height: "100%",
+        borderRadius: scale(20),
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+    },
 
+    fabGradient: {
+        width: "100%",
+        height: "100%",
+        borderRadius: scale(20),
+        alignItems: "center",
+        justifyContent: "center",
+    },
 
-
-
+    mediaBadge: {
+        position: "absolute",
+        top: verticalScale(8),
+        right: scale(8),
+        paddingHorizontal: scale(8),
+        paddingVertical: verticalScale(4),
+        borderRadius: scale(14),
+        backgroundColor: "rgba(0,0,0,0.55)",
+        flexDirection: "row",
+        alignItems: "center",
+    },
+    mediaBadgeTxt: {
+        color: "#fff",
+        marginLeft: scale(4),
+        fontSize: moderateScale(10),
+        fontWeight: "700",
+    },
     iconBtn: {
         width: scale(36),
         height: scale(36),
@@ -664,13 +1242,56 @@ const s = StyleSheet.create({
     },
     chipTxt: { fontSize: moderateScale(12), fontWeight: "800" },
 
+    chipStrip: {
+        marginTop: verticalScale(8),
+        paddingHorizontal: scale(12),
+        paddingVertical: verticalScale(6),
+
+        marginHorizontal: scale(12),
+    },
+
+    chipScrollContent: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingRight: scale(16),
+    },
+
+    chipOuter: {
+        marginRight: scale(8),
+    },
+
+    chip: {
+        borderWidth: 1,
+        paddingHorizontal: scale(12),
+        paddingVertical: verticalScale(8),
+        borderRadius: scale(20),
+        flexDirection: "row",
+        alignItems: "center",
+    },
+
+    chipIcon: {
+        marginRight: scale(6),
+    },
+
+    chipTxt: {
+        fontSize: moderateScale(12),
+        fontWeight: "800",
+    },
+
     activeUnderline: {
         height: 2,
         borderRadius: 2,
         marginTop: verticalScale(4),
     },
-
-
+    cardShadow: {
+        borderRadius: scale(14),
+        shadowColor: "#000",
+        shadowOpacity: 0.12,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 5,
+        marginBottom: verticalScale(2),
+    },
     card: {
         borderRadius: scale(14),
         borderWidth: 1,
@@ -678,9 +1299,70 @@ const s = StyleSheet.create({
         flexDirection: "column",
     },
 
+    carouselContainer: {
+        position: "relative",
+        width: "100%",
+        height: verticalScale(130),
+    },
+
+    priceBadge: {
+        position: "absolute",
+        bottom: verticalScale(14),
+        left: scale(10),
+        paddingHorizontal: scale(10),
+        paddingVertical: verticalScale(5),
+        borderRadius: scale(10),
+        flexDirection: "row",
+        alignItems: "baseline",
+        shadowColor: "#000",
+        shadowOpacity: 0.25,
+        shadowRadius: 6,
+        shadowOffset: { width: 0, height: 3 },
+        elevation: 4,
+    },
+    priceBadgeText: {
+        color: "#fff",
+        fontSize: moderateScale(14),
+        fontWeight: "900",
+    },
+    priceBadgeSub: {
+        color: "rgba(255,255,255,0.85)",
+        fontSize: moderateScale(9),
+        fontWeight: "600",
+        marginLeft: scale(2),
+    },
+
+    // Status pill
+    statusPill: {
+        position: "absolute",
+        top: verticalScale(8),
+        left: scale(10),
+        paddingHorizontal: scale(8),
+        paddingVertical: verticalScale(4),
+        borderRadius: scale(12),
+        flexDirection: "row",
+        alignItems: "center",
+        shadowColor: "#000",
+        shadowOpacity: 0.2,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 3,
+    },
+    statusDot: {
+        width: scale(5),
+        height: scale(5),
+        borderRadius: scale(2.5),
+        backgroundColor: "#fff",
+        marginRight: scale(4),
+    },
+    statusText: {
+        fontSize: moderateScale(9),
+        fontWeight: "700",
+    },
+
     thumbWrap: {
         width: "100%",
-        height: verticalScale(180),
+        height: "100%",
         overflow: "hidden",
     },
 
@@ -694,12 +1376,73 @@ const s = StyleSheet.create({
     cardBody: {
         flex: 1,
         paddingHorizontal: scale(10),
-        paddingVertical: verticalScale(10),
+        paddingVertical: verticalScale(8),
     },
-    title: { fontWeight: "800", fontSize: moderateScale(20) },
-    sub: { marginTop: verticalScale(2), fontSize: moderateScale(14) },
+    title: {
+        fontWeight: "800",
+        fontSize: moderateScale(14),
+        letterSpacing: -0.3,
+    },
 
-    row: { marginTop: verticalScale(6), flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    locationRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginTop: verticalScale(2),
+    },
+    sub: {
+        fontSize: moderateScale(10),
+        marginLeft: scale(3),
+        flex: 1,
+    },
+
+    // Deposit row
+    depositRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginTop: verticalScale(6),
+        paddingHorizontal: scale(8),
+        paddingVertical: verticalScale(5),
+        borderRadius: scale(8),
+    },
+    depositText: {
+        fontSize: moderateScale(10),
+        fontWeight: "700",
+        marginLeft: scale(6),
+    },
+
+    // Specs grid
+    specsGrid: {
+        marginTop: verticalScale(8),
+        flexDirection: "row",
+        justifyContent: "space-between",
+    },
+
+    // Tags row
+    tagsRow: {
+        marginTop: verticalScale(8),
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: scale(4),
+    },
+    miniTag: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: scale(6),
+        paddingVertical: verticalScale(3),
+        borderRadius: scale(10),
+        borderWidth: 1,
+    },
+    miniTagText: {
+        fontSize: moderateScale(8),
+        fontWeight: "700",
+    },
+
+    row: {
+        marginTop: verticalScale(6),
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+    },
     price: { fontSize: moderateScale(14), fontWeight: "800" },
     mini: { fontSize: moderateScale(14) },
 
@@ -713,52 +1456,63 @@ const s = StyleSheet.create({
         marginTop: verticalScale(8),
         flexDirection: "row",
         alignItems: "center",
-
     },
     dateTxt: { marginLeft: scale(8), fontSize: moderateScale(11) },
 
     actions: {
-        marginTop: verticalScale(10),
+        marginTop: verticalScale(8),
         flexDirection: "row",
         alignItems: "center",
-        justifyContent: 'space-between',
-        flex: 1
+        gap: scale(6),
     },
     btnGhost: {
         flex: 1,
-        height: verticalScale(24),
-        paddingHorizontal: scale(10),
+        height: verticalScale(30),
+        paddingHorizontal: scale(8),
         borderRadius: scale(8),
         borderWidth: 1,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        marginRight: scale(6),
     },
-    btnGhostTxt: { marginLeft: scale(6), fontWeight: "800", fontSize: moderateScale(12) },
+    btnGhostTxt: {
+        marginLeft: scale(4),
+        fontWeight: "700",
+        fontSize: moderateScale(10),
+    },
 
     btnPrimary: {
-        flex: 1,
-        height: verticalScale(24),
-        paddingHorizontal: scale(10),
+        flex: 1.5,
+        height: verticalScale(30),
         borderRadius: scale(8),
+        overflow: "hidden",
+    },
+    btnGradient: {
+        flex: 1,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        marginRight: scale(6),
+        paddingHorizontal: scale(8),
     },
-    btnPrimaryTxt: { marginLeft: scale(6), fontWeight: "800", fontSize: moderateScale(12) },
+    btnPrimaryTxt: {
+        marginLeft: scale(4),
+        fontWeight: "700",
+        fontSize: moderateScale(10),
+    },
 
     btnDanger: {
-        flex: 1,
-        height: verticalScale(24),
-        paddingHorizontal: scale(10),
+        width: scale(30),
+        height: verticalScale(30),
         borderRadius: scale(8),
-        flexDirection: "row",
+        borderWidth: 1,
         alignItems: "center",
         justifyContent: "center",
     },
-    btnDangerTxt: { marginLeft: scale(6), fontWeight: "800", fontSize: moderateScale(12) },
+    btnDangerTxt: {
+        marginLeft: scale(6),
+        fontWeight: "800",
+        fontSize: moderateScale(12),
+    },
 });
 
 const specStyles = StyleSheet.create({
@@ -774,7 +1528,42 @@ const specStyles = StyleSheet.create({
         fontWeight: "700",
         maxWidth: scale(120),
     },
+});
 
+// New premium SpecCard styles
+const specCardStyles = StyleSheet.create({
+    wrap: {
+        flex: 1,
+        alignItems: "center",
+        paddingVertical: verticalScale(3),
+        paddingHorizontal: scale(2),
+        borderRadius: scale(8),
+        borderWidth: 1,
+        marginHorizontal: scale(2),
+    },
+    iconWrap: {
+        width: scale(20),
+        height: scale(20),
+        borderRadius: scale(8),
+        alignItems: "center",
+        justifyContent: "center",
+        marginBottom: verticalScale(3),
+    },
+    value: {
+        fontSize: moderateScale(11),
+        fontWeight: "800",
+    },
+    label: {
+        fontSize: moderateScale(8),
+        fontWeight: "600",
+        marginTop: verticalScale(1),
+        textAlign: "center",
+    },
+    textRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginTop: verticalScale(6),
+    },
 });
 
 const tagStyles = StyleSheet.create({
@@ -785,21 +1574,119 @@ const tagStyles = StyleSheet.create({
     },
     txt: { fontSize: moderateScale(10), fontWeight: "800" },
 });
+
 const dotStyles = StyleSheet.create({
     wrap: {
         position: "absolute",
-        top: verticalScale(165),
+        top: verticalScale(115),
         alignSelf: "center",
         paddingHorizontal: scale(8),
-        paddingVertical: verticalScale(4),
-        borderRadius: scale(20),
+        paddingVertical: verticalScale(3),
+        borderRadius: scale(12),
+        flexDirection: "row",
+        gap: scale(4),
+    },
+    dot: {
+        width: scale(14),
+        height: scale(4),
+        borderRadius: scale(4),
+        borderWidth: 0,
+    },
+});
+
+const modalStyles = StyleSheet.create({
+    backdrop: {
+        flex: 1,
+        backgroundColor: "rgba(0,0,0,0.45)",
+        justifyContent: "center",
+        alignItems: "center",
+        paddingHorizontal: scale(20),
+    },
+    card: {
+        width: "100%",
+        borderRadius: scale(16),
+        borderWidth: 1,
+        paddingVertical: verticalScale(18),
+        paddingHorizontal: scale(16),
+        alignItems: "center",
+    },
+    title: {
+        fontSize: moderateScale(18),
+        fontWeight: "800",
+        marginTop: verticalScale(10),
+    },
+    message: {
+        fontSize: moderateScale(13),
+        textAlign: "center",
+        marginTop: verticalScale(6),
+    },
+    actions: {
+        flexDirection: "row",
+        marginTop: verticalScale(16),
+        width: "100%",
+    },
+    btnGhost: {
+        flex: 1,
+        height: verticalScale(36),
+        borderRadius: scale(10),
+        borderWidth: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        marginRight: scale(8),
+    },
+    btnGhostTxt: {
+        fontSize: moderateScale(13),
+        fontWeight: "700",
+    },
+    btnPrimary: {
+        flex: 1,
+        height: verticalScale(36),
+        borderRadius: scale(10),
+        alignItems: "center",
+        justifyContent: "center",
         flexDirection: "row",
         gap: scale(6),
     },
-    dot: {
-        width: scale(18),
-        height: scale(8),
-        borderRadius: scale(8),
-        borderWidth: 1,
+    btnPrimaryTxt: {
+        fontSize: moderateScale(13),
+        fontWeight: "800",
+        marginLeft: scale(6),
     },
 });
+
+const emptyStyles = StyleSheet.create({
+    wrap: {
+        flex: 1,
+        justifyContent: "center",
+        alignItems: "center",
+        paddingHorizontal: scale(24),
+        bottom: TAB_BAR_SPACE,
+    },
+    title: {
+        fontSize: moderateScale(18),
+        fontWeight: "800",
+        marginTop: verticalScale(10),
+    },
+    subtitle: {
+        fontSize: moderateScale(13),
+        textAlign: "center",
+        marginTop: verticalScale(6),
+    },
+    btn: {
+        marginTop: verticalScale(16),
+        paddingHorizontal: scale(18),
+        height: verticalScale(38),
+        borderRadius: scale(20),
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    btnTxt: {
+        fontSize: moderateScale(13),
+        fontWeight: "800",
+        marginLeft: scale(6),
+    },
+});
+
+
+

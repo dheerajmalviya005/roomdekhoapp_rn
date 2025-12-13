@@ -20,6 +20,8 @@ import ChangePasswordScreen from '../../owner/RenterAllMainScreen/RenterProfileC
 import CreateTicketScreen from '../../owner/RenterAllMainScreen/RentalSupportComponent/SupportSubComponent/CreateTicketScreen'
 import ChatScreen from '../../AllMainScreenComponents/HomeMainScreenComponent/HomeScreenSubComponent/DetailChatScreen';
 import NotificationScreen from '../../AllMainScreenComponents/Notifications/NotificationCenterScreen'
+import CreateRoomScreen from '../../owner/RenterAllMainScreen/RentalCreateRoomComponent/CreateRoomScreen';
+import AllPropertiesScreen from '../../AllMainScreenComponents/HomeMainScreenComponent/HomeScreenSubComponent/AllPropertiesScreen';
 const Stack = createNativeStackNavigator();
 
 export default function App() {
@@ -45,6 +47,9 @@ export default function App() {
                 <Stack.Screen name="ChangePasswordScreen" component={ChangePasswordScreen} />
                 <Stack.Screen name="CreateTicketScreen" component={CreateTicketScreen} />
                 <Stack.Screen name="ChatScreen" component={ChatScreen} />
+                <Stack.Screen name="CreateRoomScreen" component={CreateRoomScreen} />
+                <Stack.Screen name="AllPropertiesScreen" component={AllPropertiesScreen} />
+
             </Stack.Navigator>
         </NavigationContainer>
     );

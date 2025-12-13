@@ -12,11 +12,17 @@ import {
     Platform,
     StatusBar,
     Animated,
+    Dimensions,
+    Easing,
 } from "react-native";
 import { scale, verticalScale, moderateScale } from "react-native-size-matters";
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import { useTheme } from "../../../Constant/theme";
 import ImageIcon from '../../../Assets/Images/images.jpg'
+import { useRoute } from '@react-navigation/native';
+import LinearGradient from 'react-native-linear-gradient';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const me = "u1";
 const peer = "u2";
 const now = Date.now();
@@ -65,6 +71,20 @@ const SEED = [
         createdAt: now - 1000 * 60 * 38,
         status: "read",
     },
+    {
+        id: "m7",
+        userId: peer,
+        text: "Can you also share the floor plan?",
+        createdAt: now - 1000 * 60 * 20,
+        status: "read",
+    },
+    {
+        id: "m8",
+        userId: me,
+        text: "Sure, I'll upload it in the next 30 minutes.",
+        createdAt: now - 1000 * 60 * 15,
+        status: "delivered",
+    },
 ];
 
 const isSameDay = (a, b) => {
@@ -86,28 +106,82 @@ const fmtTime = (ts) => {
 
 export default function ChatScreen({ navigation }) {
     const { theme: T, themeName } = useTheme();
-
     const [messages, setMessages] = useState(SEED);
+    const route = useRoute();
     const [input, setInput] = useState("");
     const [typing, setTyping] = useState(false);
     const [online, setOnline] = useState(true);
-
-    const listRef = useRef(null);
-    const fade = useRef(new Animated.Value(0)).current;
-
     const [menuOpen, setMenuOpen] = useState(false);
     const [blockOpen, setBlockOpen] = useState(false);
     const [reportOpen, setReportOpen] = useState(false);
+    const [queuedListing, setQueuedListing] = useState(route?.params?.listing ?? null);
 
-    const onBlock = () => { setMenuOpen(false); setBlockOpen(true); };
-    const onReport = () => { setMenuOpen(false); setReportOpen(true); };
+    // Animation refs
+    const listRef = useRef(null);
+    const headerAnim = useRef(new Animated.Value(0)).current;
+    const inputAnim = useRef(new Animated.Value(0)).current;
+    const messageAnim = useRef(new Animated.Value(0)).current;
+    const scrollIndicator = useRef(new Animated.Value(0)).current;
+    const typingIndicator = useRef(new Animated.Value(0)).current;
 
+    // Initialize animations
+    useEffect(() => {
+        Animated.stagger(150, [
+            Animated.spring(headerAnim, {
+                toValue: 1,
+                tension: 80,
+                friction: 8,
+                useNativeDriver: true,
+            }),
+            Animated.spring(messageAnim, {
+                toValue: 1,
+                tension: 70,
+                friction: 7,
+                useNativeDriver: true,
+            }),
+            Animated.spring(inputAnim, {
+                toValue: 1,
+                tension: 60,
+                friction: 6,
+                useNativeDriver: true,
+            }),
+        ]).start();
+    }, []);
 
+    // Typing indicator animation
     useEffect(() => {
         const t1 = setTimeout(() => setTyping(true), 1200);
         const t2 = setTimeout(() => setTyping(false), 4200);
-        return () => { clearTimeout(t1); clearTimeout(t2); };
-    }, []);
+
+        if (typing) {
+            Animated.loop(
+                Animated.sequence([
+                    Animated.timing(typingIndicator, {
+                        toValue: 1,
+                        duration: 500,
+                        easing: Easing.inOut(Easing.ease),
+                        useNativeDriver: true,
+                    }),
+                    Animated.timing(typingIndicator, {
+                        toValue: 0,
+                        duration: 500,
+                        easing: Easing.inOut(Easing.ease),
+                        useNativeDriver: true,
+                    }),
+                ])
+            ).start();
+        } else {
+            typingIndicator.setValue(0);
+        }
+
+        return () => {
+            clearTimeout(t1);
+            clearTimeout(t2);
+        };
+    }, [typing]);
+
+    const onBlock = () => { setMenuOpen(false); setBlockOpen(true); };
+    const onReport = () => { setMenuOpen(false); setReportOpen(true); };
 
     const dataWithSeparators = useMemo(() => {
         const out = [];
@@ -117,31 +191,56 @@ export default function ChatScreen({ navigation }) {
             if (!last || !isSameDay(last.createdAt, m.createdAt)) {
                 out.push({ type: "separator", id: `sep-${m.id}`, createdAt: m.createdAt });
             }
-            out.push({ ...m, type: "msg" });
+            out.push({ ...m, type: m.type || "msg" });
             last = m;
         }
         return out.sort((a, b) => b.createdAt - a.createdAt);
     }, [messages]);
 
+    useEffect(() => {
+        setQueuedListing(route?.params?.listing ?? null);
+    }, [route?.params?.listing]);
+
+    useEffect(() => {
+        const listing = route?.params?.listing;
+        const draft = route?.params?.draft;
+        if (draft) {
+            setInput(draft);
+        } else if (listing) {
+            setInput(`I want to book ${listing?.title || "this property"} (${listing?.price || ""}).`);
+        }
+    }, [route?.params?.listing, route?.params?.draft]);
+
     const onSend = () => {
         const text = input.trim();
-        if (!text) return;
-        const newMsg = {
-            id: `m${Date.now()}`,
-            userId: me,
-            text,
-            createdAt: Date.now(),
-            status: "sent",
-        };
-        setMessages((prev) => [...prev, newMsg]);
-        setInput("");
+        if (!text && !queuedListing) return;
 
-        setTimeout(() => {
-            setMessages((prev) => prev.map((x) => x.id === newMsg.id ? { ...x, status: "delivered" } : x));
-        }, 500);
-        setTimeout(() => {
-            setMessages((prev) => prev.map((x) => x.id === newMsg.id ? { ...x, status: "read" } : x));
-        }, 1200);
+        if (queuedListing) {
+            const listingMsg = {
+                id: `list-${Date.now()}`,
+                userId: me,
+                type: 'listing',
+                listing: queuedListing,
+                createdAt: Date.now() - 1,
+                status: 'sent',
+            };
+            setMessages(prev => [...prev, listingMsg]);
+            setQueuedListing(null);
+        }
+
+        if (text) {
+            const newMsg = {
+                id: `m${Date.now()}`,
+                userId: me,
+                text,
+                createdAt: Date.now(),
+                status: 'sent',
+            };
+            setMessages(prev => [...prev, newMsg]);
+        }
+
+        setInput('');
+        scrollToBottom();
     };
 
     const onAttach = () => {
@@ -156,23 +255,66 @@ export default function ChatScreen({ navigation }) {
         setMessages((p) => [...p, newMsg]);
     };
 
-    const onVoice = () => {
-    };
-
     const onScroll = (e) => {
         const y = e.nativeEvent.contentOffset.y;
-        Animated.timing(fade, { toValue: y > 200 ? 1 : 0, duration: 180, useNativeDriver: true }).start();
+        Animated.timing(scrollIndicator, {
+            toValue: y > 200 ? 1 : 0,
+            duration: 200,
+            useNativeDriver: true
+        }).start();
     };
 
-    const scrollToBottom = () => listRef.current?.scrollToOffset?.({ offset: 0, animated: true });
+    const scrollToBottom = () => {
+        listRef.current?.scrollToOffset?.({ offset: 0, animated: true });
+    };
 
     const renderItem = ({ item, index }) => {
         if (item.type === "separator") {
             const label = fmtDate(item.createdAt);
             return (
-                <View style={[styles.separator, { backgroundColor: T.surface, borderColor: T.border }]}>
+                <Animated.View
+                    style={[
+                        styles.separator,
+                        {
+                            backgroundColor: T.elevated,
+                            borderColor: T.border,
+                            opacity: messageAnim,
+                            transform: [{
+                                translateY: messageAnim.interpolate({
+                                    inputRange: [0, 1],
+                                    outputRange: [20, 0]
+                                })
+                            }]
+                        }
+                    ]}
+                >
                     <Text style={{ color: T.muted, fontWeight: "700", fontSize: moderateScale(11) }}>{label}</Text>
-                </View>
+                </Animated.View>
+            );
+        }
+
+        if (item.type === "listing") {
+            return (
+                <Animated.View
+                    style={{
+                        opacity: messageAnim,
+                        transform: [{
+                            translateY: messageAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [20, 0]
+                            })
+                        }]
+                    }}
+                >
+                    <View style={{ flexDirection: "row", justifyContent: "flex-end", marginVertical: verticalScale(8) }}>
+                        <ListingCard
+                            listing={item.listing}
+                            T={T}
+                            navigation={navigation}
+                            setInput={setInput}
+                        />
+                    </View>
+                </Animated.View>
             );
         }
 
@@ -181,143 +323,227 @@ export default function ChatScreen({ navigation }) {
         const showAvatar = !isMe && (!next || next.type !== "msg" || next.userId !== item.userId || Math.abs(item.createdAt - next.createdAt) > 5 * 60 * 1000);
 
         return (
-            <View style={[styles.row, { justifyContent: isMe ? "flex-end" : "flex-start" }]}>
-                {!isMe && (
-                    <View style={{ width: scale(32), alignItems: "center" }}>
-                        {showAvatar ? (
-                            <View style={[styles.avatar, { backgroundColor: T.surface, borderColor: T.border }]}>
-                                <MaterialCommunityIcons name="account" size={moderateScale(16)} color={T.muted} />
-                            </View>
-                        ) : (
-                            <View style={{ width: scale(32) }} />
-                        )}
+            <Animated.View
+                style={[
+                    styles.row,
+                    {
+                        justifyContent: isMe ? "flex-end" : "flex-start",
+                        opacity: messageAnim,
+                        transform: [{
+                            translateY: messageAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [20, 0]
+                            })
+                        }]
+                    }
+                ]}
+            >
+                {!isMe && showAvatar && (
+                    <View style={styles.avatarContainer}>
+                        <View style={[styles.avatar, { backgroundColor: T.primary + '20', borderColor: T.primary }]}>
+                            <MaterialCommunityIcons name="account" size={moderateScale(16)} color={T.primary} />
+                        </View>
                     </View>
                 )}
 
-                <View
-                    style={[
-                        styles.bubble,
-                        {
-                            backgroundColor: isMe ? T.primary : T.elevated,
-                            borderColor: isMe ? T.primary : T.border,
-                            maxWidth: "78%",
-                        },
-                    ]}
-                >
-                    {item.image ? (
-                        <Image source={{ uri: item.image }} style={styles.image} resizeMode="cover" />
-                    ) : null}
+                {!isMe && !showAvatar && (
+                    <View style={{ width: scale(40) }} />
+                )}
 
-                    {!!item.text && (
-                        <Text
-                            style={{
-                                color: isMe ? T.onPrimary : T.onBackground,
-                                fontSize: moderateScale(10),
-                                fontWeight: "600",
-                            }}
-                        >
-                            {item.text}
+                <View style={{ flex: 1, maxWidth: '85%' }}>
+                    {!isMe && showAvatar && (
+                        <Text style={[styles.senderName, { color: T.onBackground }]}>
+                            Support
                         </Text>
                     )}
 
-                    <View style={styles.metaRow}>
-                        <Text
-                            style={{
-                                color: isMe ? T.onPrimary : T.muted,
-                                fontSize: moderateScale(10),
-                                marginRight: scale(4),
-                            }}
+                    <View style={styles.messageRow}>
+                        <View
+                            style={[
+                                styles.bubble,
+                                {
+                                    backgroundColor: isMe ? T.primary : T.elevated,
+                                    borderColor: isMe ? T.primary : T.border,
+                                },
+                            ]}
                         >
-                            {fmtTime(item.createdAt)}
-                        </Text>
-                        {isMe ? (
-                            <MaterialCommunityIcons
-                                name={
-                                    item.status === "read"
-                                        ? "check-all"
-                                        : item.status === "delivered"
-                                            ? "check-all"
-                                            : "check"
-                                }
-                                size={moderateScale(14)}
-                                color={isMe ? T.onPrimary : T.muted}
-                                style={{ opacity: item.status === "read" ? 1 : 0.7 }}
-                            />
-                        ) : null}
+                            {item.image ? (
+                                <View style={styles.imageContainer}>
+                                    <Image source={{ uri: item.image }} style={styles.image} resizeMode="cover" />
+                                    <LinearGradient
+                                        colors={['transparent', 'rgba(0,0,0,0.1)']}
+                                        style={styles.imageGradient}
+                                    />
+                                </View>
+                            ) : null}
+
+                            {!!item.text && (
+                                <Text
+                                    style={{
+                                        color: isMe ? T.onPrimary : T.onBackground,
+                                        fontSize: moderateScale(14),
+                                        lineHeight: moderateScale(20),
+                                    }}
+                                >
+                                    {item.text}
+                                </Text>
+                            )}
+
+                            <View style={styles.metaRow}>
+                                <Text
+                                    style={{
+                                        color: isMe ? T.onPrimary + 'CC' : T.muted,
+                                        fontSize: moderateScale(11),
+                                        marginRight: scale(4),
+                                    }}
+                                >
+                                    {fmtTime(item.createdAt)}
+                                </Text>
+                                {isMe ? (
+                                    <MaterialCommunityIcons
+                                        name={
+                                            item.status === "read"
+                                                ? "check-all"
+                                                : item.status === "delivered"
+                                                    ? "check-all"
+                                                    : "check"
+                                        }
+                                        size={moderateScale(12)}
+                                        color={isMe ? T.onPrimary + 'CC' : T.muted}
+                                        style={{ opacity: item.status === "read" ? 1 : 0.7 }}
+                                    />
+                                ) : null}
+                            </View>
+                        </View>
                     </View>
                 </View>
-            </View>
+            </Animated.View>
         );
     };
 
     return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: T.background, marginTop: 40 }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: T.background }}>
             <StatusBar
                 barStyle={themeName === "dark" ? "light-content" : "dark-content"}
                 backgroundColor={T.background}
             />
 
-            <View style={[styles.header]}>
-                <TouchableOpacity
-                    style={[styles.iconBtn]}
-                    onPress={() => navigation?.goBack?.()}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                    <Image
-                        source={ImageIcon}
-                        resizeMode="cover"
-                        style={styles.headerImage}
-                    />
-                </TouchableOpacity>
+            {/* Animated Header */}
+            <Animated.View
+                style={[
+                    styles.header,
+                    {
+                        backgroundColor: T.elevated,
+                        opacity: headerAnim,
+                        transform: [{
+                            translateY: headerAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [-60, 0]
+                            })
+                        }]
+                    }
+                ]}
+            >
+                <View style={styles.headerContent}>
+                    <TouchableOpacity
+                        style={[styles.backButton, { backgroundColor: T.surface }]}
+                        onPress={() => navigation.goBack()}
+                        activeOpacity={0.8}
+                    >
+                        <MaterialCommunityIcons name="arrow-left" size={moderateScale(22)} color={T.onBackground} />
+                    </TouchableOpacity>
 
+                    <TouchableOpacity
+                        style={styles.profileSection}
+                        onPress={() => {/* Navigate to profile */ }}
+                        activeOpacity={0.8}
+                    >
+                        <View style={[styles.profileImageContainer, { borderColor: T.primary }]}>
+                            <Image
+                                source={ImageIcon}
+                                resizeMode="cover"
+                                style={styles.profileImage}
+                            />
+                            <View style={[styles.onlineIndicator, { backgroundColor: online ? T.success : T.muted }]} />
+                        </View>
 
-                <View style={{ flex: 1, marginLeft: scale(10) }}>
-                    <Text style={[styles.title, { color: T.onBackground }]}>Support</Text>
-                    <View style={{ flexDirection: "row", alignItems: "center" }}>
-                        <View
-                            style={{
-                                width: scale(8),
-                                height: scale(8),
-                                borderRadius: scale(4),
-                                backgroundColor: online ? T.success : T.disabled,
-                                marginRight: scale(6),
-                            }}
-                        />
-                        <Text style={{ color: T.muted, fontSize: moderateScale(11), fontWeight: "700" }}>
-                            {online ? "Online" : "Offline"} · Typically replies in 5 min
-                        </Text>
+                        <View style={styles.profileInfo}>
+                            <Text style={[styles.profileName, { color: T.onBackground }]}>
+                                Support Team
+                            </Text>
+                            <Text style={[styles.profileStatus, { color: T.muted }]}>
+                                {online ? "Online" : "Offline"} · replies in 5 min
+                            </Text>
+                        </View>
+                    </TouchableOpacity>
+
+                    <View style={styles.headerActions}>
+                        <TouchableOpacity
+                            style={[styles.headerAction, { backgroundColor: T.surface }]}
+                            activeOpacity={0.8}
+                        >
+                            <MaterialCommunityIcons name="phone" size={moderateScale(20)} color={T.primary} />
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[styles.headerAction, { backgroundColor: T.surface }]}
+                            onPress={() => setMenuOpen(true)}
+                            activeOpacity={0.8}
+                        >
+                            <MaterialCommunityIcons name="dots-vertical" size={moderateScale(20)} color={T.onBackground} />
+                        </TouchableOpacity>
                     </View>
                 </View>
+            </Animated.View>
 
-                <TouchableOpacity style={[styles.iconBtn, { backgroundColor: T.surface, marginRight: scale(6) }]}>
-                    <MaterialCommunityIcons name="phone" size={moderateScale(18)} color={T.accent} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                    style={[styles.iconBtn, { backgroundColor: T.surface }]}
-                    onPress={() => setMenuOpen(true)}
-                    activeOpacity={0.85}
+            {/* Typing Indicator */}
+            {typing && (
+                <Animated.View
+                    style={[
+                        styles.typingIndicator,
+                        {
+                            backgroundColor: T.elevated,
+                            opacity: typingIndicator,
+                            transform: [{
+                                scale: typingIndicator.interpolate({
+                                    inputRange: [0, 1],
+                                    outputRange: [0.9, 1]
+                                })
+                            }]
+                        }
+                    ]}
                 >
-                    <MaterialCommunityIcons name="dots-vertical" size={moderateScale(18)} color={T.accent} />
-                </TouchableOpacity>
-
-            </View>
-
-            {typing ? (
-                <View style={{ paddingHorizontal: scale(16), paddingBottom: verticalScale(6) }}>
-                    <View style={{ flexDirection: "row", alignItems: "center" }}>
-                        <MaterialCommunityIcons name="dots-horizontal-circle" size={moderateScale(14)} color={T.muted} />
-                        <Text style={{ marginLeft: scale(6), color: T.muted, fontSize: moderateScale(11), fontWeight: "700" }}>
-                            Support is typing…
-                        </Text>
+                    <View style={styles.typingDots}>
+                        {[0, 1, 2].map((dot) => (
+                            <Animated.View
+                                key={dot}
+                                style={[
+                                    styles.typingDot,
+                                    {
+                                        backgroundColor: T.muted,
+                                        transform: [{
+                                            translateY: typingIndicator.interpolate({
+                                                inputRange: [0, 0.5, 1],
+                                                outputRange: [0, -8, 0]
+                                            })
+                                        }]
+                                    }
+                                ]}
+                            />
+                        ))}
                     </View>
-                </View>
-            ) : null}
+                    <Text style={[styles.typingText, { color: T.muted }]}>
+                        Support is typing...
+                    </Text>
+                </Animated.View>
+            )}
 
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
                 behavior={Platform.OS === "ios" ? "padding" : undefined}
-                keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
+                keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
             >
+                {/* Chat Messages */}
                 <FlatList
                     ref={listRef}
                     data={dataWithSeparators}
@@ -326,75 +552,177 @@ export default function ChatScreen({ navigation }) {
                     inverted
                     onScroll={onScroll}
                     scrollEventThrottle={16}
-                    contentContainerStyle={{ paddingTop: verticalScale(8), paddingHorizontal: scale(12) }}
+                    contentContainerStyle={styles.messageList}
                     showsVerticalScrollIndicator={false}
                 />
 
+                {/* Queued Listing Preview */}
+                {queuedListing && (
+                    <Animated.View
+                        style={[
+                            styles.queuedListing,
+                            {
+                                backgroundColor: T.elevated,
+                                borderColor: T.border,
+                                opacity: inputAnim,
+                                transform: [{
+                                    translateY: inputAnim.interpolate({
+                                        inputRange: [0, 1],
+                                        outputRange: [20, 0]
+                                    })
+                                }]
+                            }
+                        ]}
+                    >
+                        <View style={styles.queuedListingHeader}>
+                            <Text style={[styles.queuedListingTitle, { color: T.onBackground }]}>
+                                Sending Property
+                            </Text>
+                            <TouchableOpacity onPress={() => setQueuedListing(null)}>
+                                <MaterialCommunityIcons name="close" size={moderateScale(20)} color={T.muted} />
+                            </TouchableOpacity>
+                        </View>
+                        <ListingCard
+                            listing={queuedListing}
+                            T={T}
+                            navigation={navigation}
+                            setInput={setInput}
+                            compact
+                        />
+                    </Animated.View>
+                )}
+
+                {/* Scroll to Bottom Button */}
                 <Animated.View
                     style={{
                         position: "absolute",
                         right: scale(16),
-                        bottom: verticalScale(72),
-                        opacity: fade,
-                        transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
+                        bottom: verticalScale(100),
+                        opacity: scrollIndicator,
+                        transform: [
+                            {
+                                translateY: scrollIndicator.interpolate({
+                                    inputRange: [0, 1],
+                                    outputRange: [10, 0]
+                                })
+                            },
+                            {
+                                scale: scrollIndicator.interpolate({
+                                    inputRange: [0, 1],
+                                    outputRange: [0.8, 1]
+                                })
+                            }
+                        ],
                     }}
                 >
                     <TouchableOpacity
                         onPress={scrollToBottom}
-                        style={[styles.fab, { backgroundColor: T.elevated, borderColor: T.border }]}
+                        style={[styles.scrollButton, {
+                            backgroundColor: T.primary,
+                            shadowColor: T.primary
+                        }]}
+                        activeOpacity={0.8}
                     >
-                        <MaterialCommunityIcons name="arrow-down" size={moderateScale(18)} color={T.onBackground} />
+                        <MaterialCommunityIcons name="arrow-down" size={moderateScale(20)} color={T.onPrimary} />
                     </TouchableOpacity>
                 </Animated.View>
 
-                <View style={[styles.composerWrap, { backgroundColor: T.elevated, borderTopColor: T.border }]}>
-                    <TouchableOpacity style={[styles.sendBtn, { backgroundColor: T.surface }]} onPress={onAttach}>
-                        <MaterialCommunityIcons name="paperclip" size={moderateScale(18)} color={T.onBackground} />
-                    </TouchableOpacity>
+                {/* Message Input */}
+                <Animated.View
+                    style={[
+                        styles.inputContainer,
+                        {
+                            backgroundColor: T.elevated,
+                            borderTopColor: T.border,
+                            opacity: inputAnim,
+                            transform: [{
+                                translateY: inputAnim.interpolate({
+                                    inputRange: [0, 1],
+                                    outputRange: [30, 0]
+                                })
+                            }]
+                        }
+                    ]}
+                >
+                    <View style={styles.inputWrapper}>
+                        <TouchableOpacity
+                            style={[styles.attachmentButton, { backgroundColor: T.surface }]}
+                            onPress={onAttach}
+                            activeOpacity={0.8}
+                        >
+                            <MaterialCommunityIcons name="paperclip" size={moderateScale(22)} color={T.onBackground} />
+                        </TouchableOpacity>
 
-                    <View style={[styles.inputWrap, { backgroundColor: T.surface, borderColor: T.border }]}>
-                        <TextInput
-                            value={input}
-                            onChangeText={setInput}
-                            placeholder="Write a message…"
-                            placeholderTextColor={T.muted}
-                            style={{ flex: 1, color: T.onBackground, fontWeight: "700", paddingVertical: 0 }}
-                            multiline
-                        />
+                        <View style={[styles.textInputContainer, { backgroundColor: T.surface, borderColor: T.border }]}>
+                            <TextInput
+                                value={input}
+                                onChangeText={setInput}
+                                placeholder="Type a message..."
+                                placeholderTextColor={T.muted}
+                                style={[styles.textInput, { color: T.onBackground }]}
+                                multiline
+                                maxHeight={verticalScale(100)}
+                            />
+                            <TouchableOpacity
+                                style={styles.emojiButton}
+                                activeOpacity={0.7}
+                            >
+                                <MaterialCommunityIcons name="emoticon-outline" size={moderateScale(22)} color={T.muted} />
+                            </TouchableOpacity>
+                        </View>
+
+                        <TouchableOpacity
+                            style={[
+                                styles.sendButton,
+                                {
+                                    backgroundColor: input.trim() || queuedListing ? T.primary : T.disabled
+                                }
+                            ]}
+                            onPress={onSend}
+                            activeOpacity={0.9}
+                            disabled={!input.trim() && !queuedListing}
+                        >
+                            <MaterialCommunityIcons
+                                name="send"
+                                size={moderateScale(20)}
+                                color={input.trim() || queuedListing ? T.onPrimary : T.onBackground}
+                            />
+                        </TouchableOpacity>
                     </View>
-
-
-                    <TouchableOpacity
-                        style={[styles.sendBtn, { backgroundColor: T.primary }]}
-                        onPress={onSend}
-                        activeOpacity={0.9}
-                    >
-                        <MaterialCommunityIcons name="send" size={moderateScale(16)} color={T.onPrimary} />
-                    </TouchableOpacity>
-
-                </View>
+                </Animated.View>
             </KeyboardAvoidingView>
 
+            {/* Modals */}
             <OptionsSheet
                 open={menuOpen}
                 onClose={() => setMenuOpen(false)}
                 T={T}
                 options={[
-                    { icon: "account-cancel-outline", title: "Block", subtitle: "Stop receiving messages from this user", onPress: onBlock },
-                    { icon: "alert-octagon-outline", title: "Report", subtitle: "Flag this conversation for review", onPress: onReport },
+                    {
+                        icon: "account-cancel-outline",
+                        title: "Block",
+                        subtitle: "Stop receiving messages from this user",
+                        onPress: onBlock,
+                        color: T.error
+                    },
+                    {
+                        icon: "alert-octagon-outline",
+                        title: "Report",
+                        subtitle: "Flag this conversation for review",
+                        onPress: onReport,
+                        color: T.warning
+                    },
                 ]}
             />
 
             <ConfirmModal
                 open={blockOpen}
                 onCancel={() => setBlockOpen(false)}
-                onConfirm={() => {
-                    setBlockOpen(false);
-                }}
+                onConfirm={() => setBlockOpen(false)}
                 T={T}
                 icon="account-cancel-outline"
                 title="Block this user?"
-                message="You won’t receive messages from this user. You can unblock later from settings."
+                message="You won't receive messages from this user. You can unblock later from settings."
                 confirmLabel="Block"
                 confirmTone="danger"
             />
@@ -402,27 +730,25 @@ export default function ChatScreen({ navigation }) {
             <ConfirmModal
                 open={reportOpen}
                 onCancel={() => setReportOpen(false)}
-                onConfirm={() => {
-                    setReportOpen(false);
-                }}
+                onConfirm={() => setReportOpen(false)}
                 T={T}
                 icon="alert-octagon-outline"
                 title="Report conversation?"
-                message="We’ll review this chat for guideline violations. Thanks for helping keep the community safe."
+                message="We'll review this chat for guideline violations. Thanks for helping keep the community safe."
                 confirmLabel="Report"
                 confirmTone="warning"
             />
-
         </SafeAreaView>
     );
 }
-function OptionsSheet({ open, onClose, T, options = [] }) {
-    const slide = React.useRef(new Animated.Value(0)).current;
 
-    React.useEffect(() => {
+function OptionsSheet({ open, onClose, T, options = [] }) {
+    const slide = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
         Animated.timing(slide, {
             toValue: open ? 1 : 0,
-            duration: 220,
+            duration: 300,
             useNativeDriver: true,
         }).start();
     }, [open]);
@@ -434,47 +760,117 @@ function OptionsSheet({ open, onClose, T, options = [] }) {
 
     return (
         <Animated.View style={{ ...StyleSheet.absoluteFillObject, zIndex: 50 }}>
-            <Animated.View style={{ flex: 1, backgroundColor: T.onBackground, opacity: backdropOpacity }} />
-            <TouchableOpacity style={{ ...StyleSheet.absoluteFillObject }} activeOpacity={1} onPress={onClose} />
-            <Animated.View style={{ position: "absolute", left: 0, right: 0, bottom: 0, transform: [{ translateY }] }}>
+            <Animated.View
+                style={{
+                    flex: 1,
+                    backgroundColor: T.onBackground,
+                    opacity: backdropOpacity
+                }}
+            />
+            <TouchableOpacity
+                style={{ ...StyleSheet.absoluteFillObject }}
+                activeOpacity={1}
+                onPress={onClose}
+            />
+
+            <Animated.View
+                style={{
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    transform: [{ translateY }]
+                }}
+            >
                 <View
                     style={{
-                        margin: scale(12),
-                        marginBottom: scale(18),
+                        margin: scale(16),
+                        marginBottom: scale(24),
                         backgroundColor: T.elevated,
-                        borderRadius: scale(18),
+                        borderRadius: scale(20),
                         borderWidth: 1,
                         borderColor: T.border,
-                        paddingVertical: verticalScale(10),
-                        paddingHorizontal: scale(12),
+                        paddingVertical: verticalScale(16),
+                        paddingHorizontal: scale(16),
+                        ...Platform.select({
+                            ios: {
+                                shadowColor: '#000',
+                                shadowOffset: { width: 0, height: -4 },
+                                shadowOpacity: 0.1,
+                                shadowRadius: 12,
+                            },
+                            android: {
+                                elevation: 8,
+                            },
+                        }),
                     }}
                 >
-                    <View style={{ alignSelf: "center", width: scale(38), height: verticalScale(4), borderRadius: 2, backgroundColor: T.border, marginBottom: verticalScale(8) }} />
+                    <View style={{
+                        alignSelf: "center",
+                        width: scale(40),
+                        height: verticalScale(4),
+                        borderRadius: 2,
+                        backgroundColor: T.border,
+                        marginBottom: verticalScale(12)
+                    }} />
+
                     {options.map((opt, idx) => (
                         <TouchableOpacity
                             key={idx}
                             onPress={opt.onPress}
                             activeOpacity={0.9}
                             style={{
-                                borderWidth: 1,
-                                borderColor: T.border,
                                 backgroundColor: T.surface,
-                                borderRadius: scale(12),
-                                paddingVertical: verticalScale(10),
-                                paddingHorizontal: scale(10),
+                                borderRadius: scale(14),
+                                paddingVertical: verticalScale(14),
+                                paddingHorizontal: scale(16),
                                 flexDirection: "row",
                                 alignItems: "center",
-                                marginTop: idx === 0 ? 0 : verticalScale(8),
+                                marginTop: idx === 0 ? 0 : verticalScale(10),
+                                borderWidth: 1,
+                                borderColor: T.border,
                             }}
                         >
-                            <View style={{ width: scale(36), height: scale(36), borderRadius: scale(10), backgroundColor: T.elevated, alignItems: "center", justifyContent: "center", marginRight: scale(10), borderWidth: 1, borderColor: T.border }}>
-                                <MaterialCommunityIcons name={opt.icon} size={moderateScale(18)} color={T.onBackground} />
+                            <View style={{
+                                width: scale(40),
+                                height: scale(40),
+                                borderRadius: scale(12),
+                                backgroundColor: opt.color + '20',
+                                alignItems: "center",
+                                justifyContent: "center",
+                                marginRight: scale(12),
+                                borderWidth: 1,
+                                borderColor: opt.color + '40'
+                            }}>
+                                <MaterialCommunityIcons
+                                    name={opt.icon}
+                                    size={moderateScale(20)}
+                                    color={opt.color}
+                                />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={{ color: T.onBackground, fontWeight: "800", fontSize: moderateScale(13) }}>{opt.title}</Text>
-                                {!!opt.subtitle && <Text style={{ color: T.muted, marginTop: verticalScale(2) }}>{opt.subtitle}</Text>}
+                                <Text style={{
+                                    color: T.onBackground,
+                                    fontWeight: "700",
+                                    fontSize: moderateScale(15)
+                                }}>
+                                    {opt.title}
+                                </Text>
+                                {!!opt.subtitle && (
+                                    <Text style={{
+                                        color: T.muted,
+                                        marginTop: verticalScale(4),
+                                        fontSize: moderateScale(12)
+                                    }}>
+                                        {opt.subtitle}
+                                    </Text>
+                                )}
                             </View>
-                            <MaterialCommunityIcons name="chevron-right" size={moderateScale(22)} color={T.muted} />
+                            <MaterialCommunityIcons
+                                name="chevron-right"
+                                size={moderateScale(24)}
+                                color={T.muted}
+                            />
                         </TouchableOpacity>
                     ))}
 
@@ -482,9 +878,9 @@ function OptionsSheet({ open, onClose, T, options = [] }) {
                         onPress={onClose}
                         activeOpacity={0.9}
                         style={{
-                            height: verticalScale(44),
-                            marginTop: verticalScale(12),
-                            borderRadius: scale(12),
+                            height: verticalScale(48),
+                            marginTop: verticalScale(16),
+                            borderRadius: scale(14),
                             borderWidth: 1,
                             borderColor: T.border,
                             backgroundColor: T.surface,
@@ -493,8 +889,15 @@ function OptionsSheet({ open, onClose, T, options = [] }) {
                             flexDirection: "row",
                         }}
                     >
-                        <MaterialCommunityIcons name="close" size={moderateScale(16)} color={T.onBackground} />
-                        <Text style={{ marginLeft: scale(6), fontWeight: "800", fontSize: moderateScale(12), color: T.onBackground }}>Cancel</Text>
+                        <MaterialCommunityIcons name="close" size={moderateScale(18)} color={T.onBackground} />
+                        <Text style={{
+                            marginLeft: scale(8),
+                            fontWeight: "700",
+                            fontSize: moderateScale(14),
+                            color: T.onBackground
+                        }}>
+                            Cancel
+                        </Text>
                     </TouchableOpacity>
                 </View>
             </Animated.View>
@@ -514,14 +917,22 @@ function ConfirmModal({
     cancelLabel = "Cancel",
     confirmTone = "primary",
 }) {
-    const scaleAnim = React.useRef(new Animated.Value(0.9)).current;
-    const fadeAnim = React.useRef(new Animated.Value(0)).current;
+    const scaleAnim = useRef(new Animated.Value(0.9)).current;
+    const fadeAnim = useRef(new Animated.Value(0)).current;
 
-    React.useEffect(() => {
+    useEffect(() => {
         if (open) {
             Animated.parallel([
-                Animated.timing(fadeAnim, { toValue: 1, duration: 180, useNativeDriver: true }),
-                Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true, friction: 6 }),
+                Animated.timing(fadeAnim, {
+                    toValue: 1,
+                    duration: 200,
+                    useNativeDriver: true
+                }),
+                Animated.spring(scaleAnim, {
+                    toValue: 1,
+                    useNativeDriver: true,
+                    friction: 6
+                }),
             ]).start();
         } else {
             fadeAnim.setValue(0);
@@ -541,43 +952,101 @@ function ConfirmModal({
 
     return (
         <Animated.View style={{ ...StyleSheet.absoluteFillObject, zIndex: 60 }}>
-            <Animated.View style={{ flex: 1, backgroundColor: T.onBackground, opacity: fadeAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 0.4] }) }} />
-            <TouchableOpacity onPress={onCancel} activeOpacity={1} style={{ ...StyleSheet.absoluteFillObject }} />
+            <Animated.View style={{
+                flex: 1,
+                backgroundColor: T.onBackground,
+                opacity: fadeAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, 0.4]
+                })
+            }} />
 
-            <View style={{ ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", padding: scale(16) }}>
+            <TouchableOpacity
+                onPress={onCancel}
+                activeOpacity={1}
+                style={{ ...StyleSheet.absoluteFillObject }}
+            />
+
+            <View style={{
+                ...StyleSheet.absoluteFillObject,
+                alignItems: "center",
+                justifyContent: "center",
+                padding: scale(20)
+            }}>
                 <Animated.View
                     style={{
                         width: "100%",
                         transform: [{ scale: scaleAnim }],
                         backgroundColor: T.elevated,
-                        borderRadius: scale(16),
+                        borderRadius: scale(20),
                         borderWidth: 1,
                         borderColor: T.border,
-                        padding: scale(14),
-                        elevation: 12,
+                        padding: scale(20),
+                        ...Platform.select({
+                            ios: {
+                                shadowColor: '#000',
+                                shadowOffset: { width: 0, height: 4 },
+                                shadowOpacity: 0.15,
+                                shadowRadius: 12,
+                            },
+                            android: {
+                                elevation: 12,
+                            },
+                        }),
                     }}
                 >
-                    <View style={{ alignSelf: "center", width: scale(48), height: scale(48), borderRadius: scale(12), backgroundColor: T.surface, borderWidth: 1, borderColor: T.border, alignItems: "center", justifyContent: "center", marginBottom: verticalScale(8) }}>
-                        <MaterialCommunityIcons name={icon} size={moderateScale(22)} color={tone.bg} />
+                    <View style={{
+                        alignSelf: "center",
+                        width: scale(60),
+                        height: scale(60),
+                        borderRadius: scale(16),
+                        backgroundColor: T.surface,
+                        borderWidth: 1,
+                        borderColor: T.border,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        marginBottom: verticalScale(16)
+                    }}>
+                        <MaterialCommunityIcons
+                            name={icon}
+                            size={moderateScale(28)}
+                            color={tone.bg}
+                        />
                     </View>
 
-                    <Text style={{ color: T.onBackground, fontWeight: "800", fontSize: moderateScale(16), textAlign: "center" }}>
+                    <Text style={{
+                        color: T.onBackground,
+                        fontWeight: "800",
+                        fontSize: moderateScale(18),
+                        textAlign: "center",
+                        marginBottom: verticalScale(8)
+                    }}>
                         {title}
                     </Text>
+
                     {!!message && (
-                        <Text style={{ color: T.muted, textAlign: "center", marginTop: verticalScale(6), lineHeight: 20 }}>
+                        <Text style={{
+                            color: T.muted,
+                            textAlign: "center",
+                            marginBottom: verticalScale(24),
+                            lineHeight: moderateScale(20),
+                            fontSize: moderateScale(14)
+                        }}>
                             {message}
                         </Text>
                     )}
 
-                    <View style={{ flexDirection: "row", marginTop: verticalScale(14), gap: scale(10) }}>
+                    <View style={{
+                        flexDirection: "row",
+                        gap: scale(12)
+                    }}>
                         <TouchableOpacity
                             onPress={onCancel}
                             activeOpacity={0.9}
                             style={{
                                 flex: 1,
-                                height: verticalScale(44),
-                                borderRadius: scale(12),
+                                height: verticalScale(48),
+                                borderRadius: scale(14),
                                 borderWidth: 1,
                                 borderColor: T.border,
                                 backgroundColor: T.surface,
@@ -586,8 +1055,17 @@ function ConfirmModal({
                                 flexDirection: "row",
                             }}
                         >
-                            <MaterialCommunityIcons name="close" size={moderateScale(16)} color={T.onBackground} />
-                            <Text style={{ marginLeft: scale(6), fontWeight: "800", fontSize: moderateScale(13), color: T.onBackground }}>
+                            <MaterialCommunityIcons
+                                name="close"
+                                size={moderateScale(18)}
+                                color={T.onBackground}
+                            />
+                            <Text style={{
+                                marginLeft: scale(8),
+                                fontWeight: "700",
+                                fontSize: moderateScale(14),
+                                color: T.onBackground
+                            }}>
                                 {cancelLabel}
                             </Text>
                         </TouchableOpacity>
@@ -597,8 +1075,8 @@ function ConfirmModal({
                             activeOpacity={0.9}
                             style={{
                                 flex: 1,
-                                height: verticalScale(44),
-                                borderRadius: scale(12),
+                                height: verticalScale(48),
+                                borderRadius: scale(14),
                                 borderWidth: 1,
                                 borderColor: tone.bd,
                                 backgroundColor: tone.bg,
@@ -607,8 +1085,17 @@ function ConfirmModal({
                                 flexDirection: "row",
                             }}
                         >
-                            <MaterialCommunityIcons name="check" size={moderateScale(16)} color={tone.fg} />
-                            <Text style={{ marginLeft: scale(6), fontWeight: "800", fontSize: moderateScale(13), color: tone.fg }}>
+                            <MaterialCommunityIcons
+                                name="check"
+                                size={moderateScale(18)}
+                                color={tone.fg}
+                            />
+                            <Text style={{
+                                marginLeft: scale(8),
+                                fontWeight: "700",
+                                fontSize: moderateScale(14),
+                                color: tone.fg
+                            }}>
                                 {confirmLabel}
                             </Text>
                         </TouchableOpacity>
@@ -619,112 +1106,515 @@ function ConfirmModal({
     );
 }
 
+function ListingCard({ listing, T, navigation, setInput, compact = false }) {
+    if (!listing) return null;
+
+    return (
+        <TouchableOpacity
+            style={[
+                styles.listingCard,
+                {
+                    backgroundColor: T.elevated,
+                    borderColor: T.border,
+                    width: compact ? '100%' : scale(260)
+                }
+            ]}
+            activeOpacity={0.9}
+            onPress={() => navigation?.navigate?.("PropertyDetailScreen", { id: listing?.id })}
+        >
+            <View style={styles.listingImageContainer}>
+                <Image source={listing?.img ? listing.img : undefined} style={styles.listingImage} resizeMode="cover" />
+                <LinearGradient
+                    colors={['transparent', 'rgba(0,0,0,0.6)']}
+                    style={styles.listingImageGradient}
+                />
+
+                {listing?.verified && (
+                    <View style={[styles.listingVerifiedBadge, { backgroundColor: T.success }]}>
+                        <MaterialCommunityIcons name="shield-check" size={moderateScale(12)} color="#FFFFFF" />
+                        <Text style={styles.listingVerifiedText}>Verified</Text>
+                    </View>
+                )}
+
+                <View style={styles.listingPriceBadge}>
+                    <Text style={styles.listingPriceText}>{listing?.price || "—"}</Text>
+                </View>
+            </View>
+
+            <View style={styles.listingContent}>
+                <Text style={[styles.listingTitle, { color: T.onBackground }]} numberOfLines={1}>
+                    {listing?.title || "Property"}
+                </Text>
+
+                <View style={styles.listingLocation}>
+                    <MaterialCommunityIcons name="map-marker-outline" size={moderateScale(12)} color={T.muted} />
+                    <Text style={[styles.listingArea, { color: T.muted }]} numberOfLines={1}>
+                        {listing?.area || "Location not specified"}
+                    </Text>
+                </View>
+
+                <View style={styles.listingMeta}>
+                    {listing?.rating && (
+                        <View style={styles.listingRating}>
+                            <MaterialCommunityIcons name="star" size={moderateScale(14)} color="#FFD166" />
+                            <Text style={[styles.listingRatingText, { color: T.onBackground }]}>
+                                {Number(listing.rating).toFixed(1)}
+                            </Text>
+                        </View>
+                    )}
+
+                    {listing?.distance && (
+                        <View style={styles.listingDistance}>
+                            <MaterialCommunityIcons name="map-marker-distance" size={moderateScale(14)} color={T.primary} />
+                            <Text style={[styles.listingDistanceText, { color: T.onBackground }]}>
+                                {listing.distance}
+                            </Text>
+                        </View>
+                    )}
+                </View>
+            </View>
+        </TouchableOpacity>
+    );
+}
+
 const styles = StyleSheet.create({
     header: {
+        paddingTop: Platform.OS === 'ios' ? verticalScale(10) : verticalScale(20),
+        paddingBottom: verticalScale(12),
+        borderBottomWidth: 1,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.1,
+                shadowRadius: 8,
+            },
+            android: {
+                elevation: 6,
+            },
+        }),
+    },
+    headerContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
         paddingHorizontal: scale(16),
-        paddingVertical: verticalScale(10),
-        flexDirection: "row",
-        alignItems: "center",
     },
-    headerImage: {
-        width: scale(28),
-        height: scale(28),
+    backButton: {
+        width: scale(40),
+        height: scale(40),
+        borderRadius: scale(12),
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: scale(12),
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.1,
+                shadowRadius: 4,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    profileSection: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    profileImageContainer: {
+        position: 'relative',
+        width: scale(44),
+        height: scale(44),
+        borderRadius: scale(12),
+        borderWidth: 2,
+        overflow: 'hidden',
+    },
+    profileImage: {
+        width: '100%',
+        height: '100%',
+    },
+    onlineIndicator: {
+        position: 'absolute',
+        bottom: 0,
+        right: 0,
+        width: scale(12),
+        height: scale(12),
         borderRadius: scale(6),
-
+        borderWidth: 2,
+        borderColor: '#FFFFFF',
     },
-    title: { fontSize: moderateScale(16), fontWeight: "800" },
-
+    profileInfo: {
+        marginLeft: scale(12),
+        flex: 1,
+    },
+    profileName: {
+        fontSize: moderateScale(16),
+        fontWeight: '800',
+        marginBottom: verticalScale(2),
+    },
+    profileStatus: {
+        fontSize: moderateScale(12),
+        fontWeight: '500',
+    },
+    headerActions: {
+        flexDirection: 'row',
+        gap: scale(8),
+    },
+    headerAction: {
+        width: scale(40),
+        height: scale(40),
+        borderRadius: scale(12),
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.1,
+                shadowRadius: 4,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    typingIndicator: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: scale(16),
+        paddingVertical: verticalScale(8),
+        borderBottomWidth: 1,
+    },
+    typingDots: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginRight: scale(8),
+        gap: scale(4),
+    },
+    typingDot: {
+        width: scale(6),
+        height: scale(6),
+        borderRadius: scale(3),
+    },
+    typingText: {
+        fontSize: moderateScale(12),
+        fontWeight: '500',
+    },
+    messageList: {
+        paddingTop: verticalScale(16),
+        paddingBottom: verticalScale(20),
+        paddingHorizontal: scale(16),
+    },
     row: {
-        marginVertical: verticalScale(4),
-        flexDirection: "row",
-        alignItems: "flex-end",
+        marginVertical: verticalScale(6),
+        flexDirection: 'row',
+        alignItems: 'flex-start',
     },
-    iconBtn: {
-        width: scale(36),
-        height: verticalScale(36),
-        borderRadius: scale(10),
-        alignItems: "center",
-        justifyContent: "center",
+    avatarContainer: {
+        marginRight: scale(8),
     },
-
     avatar: {
-        width: scale(28),
-        height: scale(28),
-        borderRadius: scale(8),
-        borderWidth: 1,
-        alignItems: "center",
-        justifyContent: "center",
+        width: scale(32),
+        height: scale(32),
+        borderRadius: scale(10),
+        borderWidth: 2,
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.1,
+                shadowRadius: 4,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    senderName: {
+        fontSize: moderateScale(12),
+        fontWeight: '700',
+        marginBottom: verticalScale(4),
+        marginLeft: scale(8),
+    },
+    messageRow: {
+        flexDirection: 'row',
     },
     bubble: {
-        borderWidth: 1,
-        borderRadius: scale(14),
-        paddingHorizontal: scale(10),
-        paddingVertical: verticalScale(8),
-    },
-    image: {
-        width: scale(220),
-        height: verticalScale(140),
-        borderRadius: scale(10),
-        marginBottom: verticalScale(6),
-    },
-    metaRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        alignSelf: "flex-end",
-        marginTop: verticalScale(4),
-    },
-
-    separator: {
-        alignSelf: "center",
-        paddingHorizontal: scale(10),
-        paddingVertical: verticalScale(4),
-        borderRadius: scale(20),
-        borderWidth: 1,
-        marginVertical: verticalScale(6),
-    },
-
-    composerWrap: {
-        borderTopWidth: 1,
-        paddingHorizontal: scale(10),
-        paddingVertical: verticalScale(8),
-        flexDirection: "row",
-        alignItems: "flex-end",
-    },
-    cIcon: {
-        width: scale(36),
-        height: scale(36),
-        borderRadius: scale(10),
-        alignItems: "center",
-        justifyContent: "center",
-        marginHorizontal: scale(4),
-    },
-    inputWrap: {
-        flex: 1,
-        minHeight: verticalScale(40),
-        maxHeight: verticalScale(120),
-        borderWidth: 1,
-        borderRadius: scale(12),
-        paddingHorizontal: scale(10),
-        paddingVertical: verticalScale(8),
-        marginHorizontal: scale(6),
-    },
-    sendBtn: {
-        height: verticalScale(40),
-        borderRadius: scale(12),
-        paddingHorizontal: scale(14),
-        alignItems: "center",
-        justifyContent: "center",
-        marginLeft: scale(4),
-        flexDirection: "row",
-    },
-
-    fab: {
-        width: scale(36),
-        height: scale(36),
         borderRadius: scale(18),
         borderWidth: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        elevation: 2,
+        paddingHorizontal: scale(14),
+        paddingVertical: verticalScale(10),
+        maxWidth: '100%',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.1,
+                shadowRadius: 4,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    imageContainer: {
+        position: 'relative',
+        marginBottom: verticalScale(8),
+    },
+    image: {
+        width: scale(200),
+        height: verticalScale(130),
+        borderRadius: scale(12),
+    },
+    imageGradient: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: '30%',
+        borderBottomLeftRadius: scale(12),
+        borderBottomRightRadius: scale(12),
+    },
+    metaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        marginTop: verticalScale(6),
+    },
+    separator: {
+        alignSelf: 'center',
+        paddingHorizontal: scale(16),
+        paddingVertical: verticalScale(8),
+        borderRadius: scale(20),
+        borderWidth: 1,
+        marginVertical: verticalScale(12),
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.1,
+                shadowRadius: 4,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    queuedListing: {
+        marginHorizontal: scale(16),
+        marginBottom: verticalScale(12),
+        borderRadius: scale(16),
+        borderWidth: 1,
+        padding: scale(12),
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.1,
+                shadowRadius: 8,
+            },
+            android: {
+                elevation: 4,
+            },
+        }),
+    },
+    queuedListingHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: verticalScale(12),
+    },
+    queuedListingTitle: {
+        fontSize: moderateScale(14),
+        fontWeight: '700',
+    },
+    scrollButton: {
+        width: scale(44),
+        height: scale(44),
+        borderRadius: scale(22),
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.3,
+                shadowRadius: 8,
+            },
+            android: {
+                elevation: 8,
+            },
+        }),
+    },
+    inputContainer: {
+        borderTopWidth: 1,
+        paddingHorizontal: scale(16),
+        paddingVertical: verticalScale(12),
+    },
+    inputWrapper: {
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        gap: scale(8),
+    },
+    attachmentButton: {
+        width: scale(44),
+        height: scale(44),
+        borderRadius: scale(12),
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.1,
+                shadowRadius: 4,
+            },
+            android: {
+                elevation: 2,
+            },
+        }),
+    },
+    textInputContainer: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: scale(16),
+        borderWidth: 1,
+        paddingHorizontal: scale(12),
+        minHeight: scale(44),
+        maxHeight: verticalScale(100),
+    },
+    textInput: {
+        flex: 1,
+        fontSize: moderateScale(14),
+        paddingVertical: verticalScale(10),
+        paddingRight: scale(8),
+    },
+    emojiButton: {
+        padding: scale(4),
+    },
+    sendButton: {
+        width: scale(44),
+        height: scale(44),
+        borderRadius: scale(12),
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.2,
+                shadowRadius: 4,
+            },
+            android: {
+                elevation: 4,
+            },
+        }),
+    },
+    listingCard: {
+        borderRadius: scale(16),
+        borderWidth: 1,
+        overflow: 'hidden',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.15,
+                shadowRadius: 8,
+            },
+            android: {
+                elevation: 6,
+            },
+        }),
+    },
+    listingImageContainer: {
+        height: verticalScale(140),
+        position: 'relative',
+    },
+    listingImage: {
+        width: '100%',
+        height: '100%',
+    },
+    listingImageGradient: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: '40%',
+    },
+    listingVerifiedBadge: {
+        position: 'absolute',
+        top: scale(10),
+        left: scale(10),
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: scale(8),
+        paddingVertical: verticalScale(4),
+        borderRadius: scale(12),
+        gap: scale(4),
+    },
+    listingVerifiedText: {
+        color: '#FFFFFF',
+        fontSize: moderateScale(10),
+        fontWeight: '700',
+    },
+    listingPriceBadge: {
+        position: 'absolute',
+        bottom: scale(10),
+        left: scale(10),
+        backgroundColor: 'rgba(0,0,0,0.8)',
+        paddingHorizontal: scale(12),
+        paddingVertical: verticalScale(6),
+        borderRadius: scale(12),
+    },
+    listingPriceText: {
+        color: '#FFFFFF',
+        fontSize: moderateScale(14),
+        fontWeight: '800',
+    },
+    listingContent: {
+        padding: scale(12),
+    },
+    listingTitle: {
+        fontSize: moderateScale(16),
+        fontWeight: '800',
+        marginBottom: verticalScale(4),
+    },
+    listingLocation: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scale(4),
+        marginBottom: verticalScale(8),
+    },
+    listingArea: {
+        fontSize: moderateScale(12),
+        flex: 1,
+    },
+    listingMeta: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scale(12),
+    },
+    listingRating: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scale(4),
+    },
+    listingRatingText: {
+        fontSize: moderateScale(12),
+        fontWeight: '700',
+    },
+    listingDistance: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scale(4),
+    },
+    listingDistanceText: {
+        fontSize: moderateScale(12),
+        fontWeight: '700',
     },
 });
